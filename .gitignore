@@ -1,0 +1,10 @@
+dist/
+build/
+node_modules/
+.env
+worktrees/
+*.node
+.vs/
+
+
+log/
