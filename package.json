@@ -1,6 +1,6 @@
 {
     "name": "mirabox-plugin-sdk",
-    "version": "2.2.2",
+    "version": "2.3.0",
     "type": "module",
     "description": "StreamDock plugin development SDK",
     "author": "MiraBox",

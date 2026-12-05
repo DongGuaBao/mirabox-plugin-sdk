@@ -132,6 +132,7 @@ test("Craft registration, first settings, save after a failed hook, and RPC disc
     const property = Property.getInstance();
     const pi = Property.getReactiveInstance();
     property.connect();
+    property.ws.onopen();
     const receive = settings => property.onmessage({ data: JSON.stringify({
         event: "didReceiveSettings", context: "A", action: "com.demo.sample", payload: { settings },
     }) });
@@ -160,4 +161,51 @@ test("Craft registration, first settings, save after a failed hook, and RPC disc
     const pending = pi.getPluginProxy().load();
     property.ws.dispatchEvent(new Event("close"));
     await assert.rejects(pending, /connection closed/);
+});
+
+test("PI saves the last pre-registration snapshot per context in auto and manual mode", async () => {
+    globalThis.window = { opener: null, argv: ["1234", "first", "registerPropertyInspector", hostInfo("5.1"), { payload: { settings: {} } }] };
+    const sent = [];
+    globalThis.WebSocket = class extends EventTarget {
+        static OPEN = 1;
+        static CLOSING = 2;
+        readyState = 0;
+        bufferedAmount = 0;
+        send(value) { assert.equal(this.readyState, 1); sent.push(JSON.parse(value)); }
+        close() { this.readyState = 3; this.dispatchEvent(new Event("close")); }
+    };
+    Property._instance = undefined;
+    const pi = Property.getReactiveInstance();
+    const instance = Property.getInstance();
+    const open = () => { instance.ws.readyState = 1; instance.ws.onopen(); };
+    instance.connect();
+    pi.settings.n = 1;
+    pi.settings.n = 2;
+    assert.deepEqual(sent, []);
+    open();
+    pi.settings.n = 3;
+    assert.deepEqual(sent.splice(0), [
+        { event: "registerPropertyInspector", uuid: "first" },
+        ...[2, 3].map(n => ({ event: "setSettings", context: "first", payload: { n } })),
+    ]);
+    const oldRequest = pi.getPluginProxy().load();
+    sent.length = 0;
+    instance.connect();
+    await assert.rejects(oldRequest, /connection replaced/);
+    pi.setSettingsSaveMode("manual");
+    instance.ws.close();
+    pi.saveSettings({ n: 77 });
+    window.argv[1] = "second";
+    instance.connect();
+    pi.settings.n = 4;
+    pi.saveSettings();
+    pi.settings.n = 5;
+    pi.saveSettings();
+    pi.settings.n = 6;
+    open();
+    pi.saveSettings();
+    assert.deepEqual(sent, [
+        { event: "registerPropertyInspector", uuid: "second" },
+        ...[5, 6].map(n => ({ event: "setSettings", context: "second", payload: { n } })),
+    ]);
 });

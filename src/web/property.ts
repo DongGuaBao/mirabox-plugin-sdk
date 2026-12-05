@@ -6,25 +6,8 @@
  *
  * ## Settings 自动持久化
  *
- * **Property Inspector 中的 settings 变更会自动保存，不需要手动调用 setSettings。**
- *
- * `this.settings` 是一个 Vue `ref`，watch 会监听其深层变化，
- * 一旦检测到变化就自动发送 `setSettings` 命令到 Stream Dock：
- *
- * ```ts
- * this.settings = ref(window.argv[4].payload.settings);
- * watch(this.settings, () => {
- *   if (this.preventWatch) return;  // 防止外部更新时循环触发
- *   this.ws.send(JSON.stringify({
- *     event: 'setSettings',
- *     context: window.argv[1],
- *     payload: this.settings.value,
- *   }));
- * }, { deep: true });
- * ```
- *
- * 收到 `didReceiveSettings` 时 SDK 会设置 `preventWatch = true`
- * 防止外部更新触发循环保存。
+ * 默认自动保存 settings。使用外部 store 时可切换到 manual，并在提交时调用 saveSettings。
+ * 在 registerPropertyInspector 发出之前，同一 context 只保留最后一份待保存的快照。
  *
  * ## 环境限制
  *
@@ -83,7 +66,11 @@ interface SubWindowEntry {
 
 type PropertyChildEvent = "willAppear" | "didReceiveSettings" | "didReceiveGlobalSettings" | "sendToPropertyInspector";
 
+export type SettingsSaveMode = "auto" | "manual";
+
 interface PropertyInterface {
+    setSettingsSaveMode: (mode: SettingsSaveMode) => void;
+    saveSettings: (settings?: JsonObject) => void;
     /** 运行时配置 */
     settings: JsonObject;
     globalSettings: JsonObject;
@@ -134,6 +121,12 @@ export class Property {
     private getGlobalSettingsFlag: boolean = true;
     private hasDidReceiveSettings: boolean = false;
     private preventWatch: boolean = false;
+    private saveMode: SettingsSaveMode = "auto";
+    private settingsContext?: string;
+    private registered = false;
+    private pendingSettings?: { context?: string; snapshot: JsonObject };
+    private stopGlobalWatch?: () => void;
+    private stopSettingsWatch?: () => void;
     private updatingGlobalSettings = false;
     private _rpc = new RpcChannel((payload) => this.sendToPlugin(payload));
     static _instance: Property;
@@ -183,6 +176,8 @@ export class Property {
         } else {
             window.startProperty = async function () {
                 const instance = window.PropertyClass.getInstance() as Property;
+                window.PropertyClass.getReactiveInstance();
+                instance.prepareSettings();
                 instance.setHostInfo(window.argv[3]);
                 try {
                     window.PropertyClass.getReactiveInstance().onStart([window.argv[0], window.argv[1], window.argv[2], window.argv[3], window.argv.length >= 5 ? window.argv[4] : null]);
@@ -342,6 +337,8 @@ export class Property {
                 currentSubWindowId: "main",
                 callPlugin: (method: string, ...args: any[]) => property.callPlugin(method, ...args),
                 getSettings: () => property.getSettings(),
+                setSettingsSaveMode: (mode: SettingsSaveMode) => property.setSettingsSaveMode(mode),
+                saveSettings: (settings?: JsonObject) => property.saveSettings(settings),
                 logMessage: (message: string) => property.logMessage(message),
                 getGlobalSettings: () => property.getGlobalSettings(),
                 setGlobalSettings: (data: JsonObject) => property.setGlobalSettings(data),
@@ -375,34 +372,38 @@ export class Property {
      * - `watch(settings, ..., { deep: true })` — 自动持久化变更
      */
     connect() {
-        this.ws = protectWebSocket(new WebSocket("ws://127.0.0.1:" + window.argv[0]));
-        this.ws.onopen = () => this.ws.send(JSON.stringify({ event: window.argv[2], uuid: window.argv[1] }));
-        this.ws.onmessage = this.onmessage.bind(this);
-        this.ws.addEventListener("close", () => this._rpc.rejectPending(new Error("PI connection closed")), { once: true });
+        this.prepareSettings();
+        const previous = this.ws;
+        const socket = protectWebSocket(new WebSocket("ws://127.0.0.1:" + window.argv[0]));
+        this.ws = socket;
+        this.registered = false;
+        if (previous) {
+            this._rpc.rejectPending(new Error("PI connection replaced"));
+            if (previous.readyState < WebSocket.CLOSING) previous.close();
+        }
+        socket.onopen = () => {
+            if (this.ws !== socket) return;
+            socket.send(JSON.stringify({ event: this.regEvent, uuid: this.uuid }));
+            this.registered = true;
+            if (this.pendingSettings !== undefined) {
+                const pending = this.pendingSettings;
+                if (pending.context === undefined || pending.context === this.uuid) this.saveSettings(pending.snapshot);
+                this.pendingSettings = undefined;
+            }
+        };
+        socket.onmessage = event => { if (this.ws === socket) void this.onmessage(event); };
+        socket.addEventListener("close", () => {
+            if (this.ws !== socket) return;
+            this.registered = false;
+            this._rpc.rejectPending(new Error("PI connection closed"));
+        }, { once: true });
         this.regEvent = window.argv[2];
         this.uuid = window.argv[1];
         this.language = window.argv[3].application.language;
         this.args = window.argv;
         this.setHostInfo(window.argv[3]);
-        this.reactiveProperty.settings = window.argv[4]?.payload.settings ?? {};
-        watch(
-            () => this.reactiveProperty.settings,
-            (newVal) => {
-                if (this.preventWatch) {
-                    return;
-                }
-                this.ws.send(
-                    JSON.stringify({
-                        event: "setSettings",
-                        context: window.argv[1],
-                        payload: newVal,
-                    }),
-                );
-                this.syncSubWindows();
-            },
-            { deep: true, flush: "sync" },
-        );
-        watch(
+        this.stopGlobalWatch?.();
+        this.stopGlobalWatch = watch(
             () => this.reactiveProperty.globalSettings,
             (settings) => {
                 if (!this.updatingGlobalSettings) this.sendGlobalSettings(settings);
@@ -410,6 +411,38 @@ export class Property {
             { deep: true, flush: "sync" },
         );
     }
+    private prepareSettings() {
+        const context = window.argv[1];
+        if (this.settingsContext === context) return;
+        this.stopSettingsWatch?.();
+        if (this.settingsContext !== undefined) this.pendingSettings = undefined;
+        this.settingsContext = context;
+        this.registered = false;
+        this.hasDidReceiveSettings = false;
+        this.reactiveProperty.settings = window.argv[4]?.payload.settings ?? {};
+        this.stopSettingsWatch = watch(
+            () => this.reactiveProperty.settings,
+            settings => {
+                if (this.preventWatch) return;
+                if (this.saveMode === "auto") this.saveSettings(settings);
+                this.syncSubWindows();
+            },
+            { deep: true, flush: "sync" },
+        );
+    }
+
+    setSettingsSaveMode(mode: SettingsSaveMode) {
+        this.saveMode = mode;
+    }
+
+    saveSettings(settings: JsonObject = this.reactiveProperty.settings) {
+        if (this.registered && this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify({ event: "setSettings", context: this.uuid, payload: settings }));
+        } else {
+            this.pendingSettings = { context: this.settingsContext ?? window.argv?.[1], snapshot: JSON.parse(JSON.stringify(settings)) };
+        }
+    }
+
     setHostInfo(info: StreamDock.ApplicationInfo) {
         this.environment = detectHostEnvironment(info);
         if (typeof document !== "undefined") {

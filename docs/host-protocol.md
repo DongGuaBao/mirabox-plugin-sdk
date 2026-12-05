@@ -27,3 +27,18 @@ const value = await backend.readValue(1);
 ```
 
 `callPlugin()` 的默认超时为 10 秒。`getPluginProxy()` 兼容已有的无限等待行为，交互按钮可传毫秒数限定等待时间。方法不存在或连接关闭时 Promise 会拒绝，调用方可在 `catch` 中提示用户重试。
+
+## PI 设置保存模式
+
+默认自动保存：`pi.settings` 的深层变更会立即以 `setSettings` 发给宿主。使用外部 store（Pinia/Vuex 等）或需要先校验再提交时，切换到手动模式：
+
+```ts
+const pi = Property.getReactiveInstance();
+pi.setSettingsSaveMode("manual");
+
+// 提交时
+pi.saveSettings();          // 保存当前 pi.settings
+pi.saveSettings({ color }); // 或显式传入一份快照
+```
+
+注册完成前产生的保存请求不会丢失：同一 context 只保留最后一份快照，`registerPropertyInspector` 发出后自动补发。重新 `connect()` 会拒绝旧连接上未完成的 `callPlugin()` Promise（`PI connection replaced`），迟到的消息也不会串到新连接。

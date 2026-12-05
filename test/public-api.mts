@@ -8,6 +8,9 @@ interface Backend {
 
 function checkProxyTypes() {
     const pi = Property.getReactiveInstance();
+    pi.setSettingsSaveMode("manual");
+    pi.saveSettings({ color: "#4384ff" });
+    pi.setSettingsSaveMode("auto");
     pi.willAppear = data => {
         const event: "didReceiveSettings" = data.event;
         pi.settings.lastEvent = event;
