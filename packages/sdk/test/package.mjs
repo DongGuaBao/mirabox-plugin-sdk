@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+const require = createRequire(import.meta.url);
+// TypeScript 7 的 exports 不暴露 bin/tsc，先定位包目录再拼 bin。
+const tsc = join(dirname(require.resolve("typescript/package.json")), "bin", "tsc");
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const npm = process.env.npm_execpath;
@@ -39,7 +44,7 @@ assert.equal(typeof require("mirabox-plugin-sdk/node").Plugin.startPlugin, "func
 `);
     execFileSync(process.execPath, [smoke], { cwd: consumer, stdio: "inherit" });
     copyFileSync(join(root, "test", "public-api.mts"), join(consumer, "public-api.mts"));
-    execFileSync(process.execPath, [join(root, "node_modules", "typescript", "bin", "tsc"), "--ignoreConfig",
+    execFileSync(process.execPath, [tsc, "--ignoreConfig",
         "--noEmit", "--strict", "--skipLibCheck", "--module", "nodenext", "public-api.mts"], {
         cwd: consumer, stdio: "inherit",
     });
