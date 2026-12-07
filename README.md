@@ -9,11 +9,12 @@ StreamDock / MiraBox Craft 插件开发的**单一仓库**：SDK 源码、可运
 
 ```
 .
-├─ packages/sdk/          SDK 源码（发布到 GitHub Releases）
-├─ templates/base/        唯一模板：可直接构建、安装的完整插件
+├─ src/                   SDK 源码（仓库根就是 SDK 包，发布到 GitHub Releases）
+├─ test/                  SDK 测试
+├─ template/              唯一模板：纯文件，复制后 npm install 即可
+├─ skills/                git submodule，指向 mirabox-plugin-builder
 ├─ examples/              聚焦示例片段（复制到你的插件里用）
 ├─ docs/                  协议与开发文档（唯一知识源）
-├─ scripts/               发布与打包脚本
 ├─ AGENTS.md              AI / 自动化代理的入口说明
 └─ CHANGELOG.md
 ```
@@ -23,31 +24,32 @@ StreamDock / MiraBox Craft 插件开发的**单一仓库**：SDK 源码、可运
 需要 **Node.js ≥ 22.18**（tsdown 的要求；宿主运行时仍然是自带的 `node20.exe`）。
 
 ```sh
-git clone https://github.com/DongGuaBao/mirabox-plugin-sdk
+git clone --recursive https://github.com/DongGuaBao/mirabox-plugin-sdk
 cd mirabox-plugin-sdk
-npm install          # 安装 workspace 依赖，并自动构建 SDK
-npm run build        # 只构建 SDK
-npm run check        # 构建 + 类型检查 + 全部测试
+npm install              # 安装 SDK 依赖，并自动构建 dist/
+npm run build            # 只构建 SDK
+npm run check            # 构建 + 类型检查 + 全部测试
 ```
 
-跑模板：
+跑模板（模板是独立目录，需要单独装依赖）：
 
 ```sh
-npm run dev            # 模板 dev（StreamDock）
-npm run dev:craft      # 模板 dev（Craft）
-npm run build:template # 产出模板插件
+npm run install:template   # 首次
+npm run dev                # 模板 dev（StreamDock）
+npm run dev:craft          # 模板 dev（Craft）
+npm run build:template     # 产出模板插件
 ```
 
 把模板复制成新插件：
 
 ```sh
-cp -r templates/base ../com.example.myplugin.sdPlugin
+cp -r template ../com.example.myplugin.sdPlugin
 cd ../com.example.myplugin.sdPlugin
 npm install
 ```
 
-模板在仓库内通过 `file:../../packages/sdk` 直接使用本地 SDK 源码；要发给别人时用
-`npm run package:template` 生成带 `vendor/` SDK 发行包的独立模板。
+模板的 `package.json` 直接依赖 SDK 的 Release tgz（固定版本），所以复制出去就能用；
+发新版 SDK 时同步改一下 `template/package.json` 里的版本号即可。
 
 ## 安装 SDK
 
@@ -85,22 +87,17 @@ npm install https://github.com/DongGuaBao/mirabox-plugin-sdk
 ## 发布
 
 ```sh
-# 1. 改 packages/sdk/package.json 版本
+# 1. 改根目录 package.json 的版本
 # 2. 更新 CHANGELOG.md
+# 3. 把 template/package.json 里的 SDK Release 版本号改成新版本
 npm run check
-npm run package:sdk                      # 生成 packages/sdk/mirabox-plugin-sdk-<ver>.tgz
+npm run package:sdk                      # 生成仓库根下的 mirabox-plugin-sdk-<ver>.tgz
 gh release create v<ver> <tgz> --title "..."
-```
-
-生成独立模板（带 SDK tgz，供复制/技能分发）：
-
-```sh
-npm run package:template    # 输出到 dist/template/base
 ```
 
 ## 相关仓库
 
-- [mirabox-plugin-builder](https://github.com/DongGuaBao/mirabox-plugin-builder)：AI 技能外壳，
-  其模板与 `docs/` 在发布时从本仓库同步
-- [mirabox-plugin-templates](https://github.com/DongGuaBao/mirabox-plugin-templates)：已归档，
-  内容已并入本仓库的 `templates/base`
+- [mirabox-plugin-builder](https://github.com/DongGuaBao/mirabox-plugin-builder)：AI 技能仓库，
+  以 submodule 形式挂在 `skills/mirabox-plugin-builder`；其模板与 `docs/` 在发布时从本仓库同步
+- [mirabox-plugin-templates](https://github.com/DongGuaBao/mirabox-plugin-templates)：已删除，
+  内容已并入本仓库的 `template/`

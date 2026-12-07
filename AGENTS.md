@@ -6,24 +6,25 @@
 
 StreamDock / MiraBox Craft 插件开发仓库，一个仓库同时包含：
 
-- `packages/sdk/`：SDK 源码，TypeScript，用 `tsdown` 构建到 `dist/`
-- `templates/base/`：**唯一可运行模板**（Node 后端 + Web 后端 + PI + 构建脚本）
+- 仓库根目录：SDK 源码（`src/`、`test/`），TypeScript，用 `tsdown` 构建到 `dist/`
+- `template/`：**唯一可运行模板**（Node 后端 + Web 后端 + PI + 构建脚本），纯文件，不单独建仓库
+- `skills/mirabox-plugin-builder/`：AI 技能，git submodule
 - `docs/`：开发文档（唯一知识源）
 - `examples/`：聚焦片段，不能单独运行
 
-不要新建“第二套模板”或复制 SDK；改 SDK 就改 `packages/sdk/src`。
+不要新建“第二套模板”或复制 SDK；改 SDK 就改 `src/`。
 
 ## 常用命令
 
 ```sh
-npm install          # 根目录执行；workspace 方式安装，并触发 SDK 构建
-npm run build        # 构建 SDK
-npm run check        # 类型检查 + 构建 + 全部测试（提交前跑这个）
-npm run dev          # 用模板跑 StreamDock 开发
-npm run dev:craft    # 用模板跑 Craft 开发
+npm install              # 根目录；安装 SDK 依赖并触发构建
+npm run build            # 构建 SDK
+npm run check            # 类型检查 + 构建 + 全部测试（提交前跑这个）
+npm run install:template # 模板是独立目录，首次要单独装依赖
+npm run dev              # 用模板跑 StreamDock 开发
+npm run dev:craft        # 用模板跑 Craft 开发
 npm run build:template
 npm run package:sdk      # 打 SDK tgz
-npm run package:template # 生成带 vendor SDK 的独立模板（dist/template/base）
 ```
 
 要求 Node **≥ 22.18**（tsdown 的要求）。宿主插件运行时用的是宿主自带的
@@ -39,7 +40,7 @@ npm run package:template # 生成带 vendor SDK 的独立模板（dist/template/
 | Craft 相关 | `docs/craft-support.md`、`docs/qt-webchannel.md` |
 | 交付前 | `docs/checklist.md` |
 
-需要可运行参考时看 `templates/base/src/`，不要凭空猜 API。
+需要可运行参考时看 `template/src/`，不要凭空猜 API。
 
 ## 硬性约定
 
@@ -72,11 +73,12 @@ pi.saveSettings();          // 提交时
 
 ## 发布
 
-1. 改 `packages/sdk/package.json` 的 `version`；
+1. 改仓库根 `package.json` 的 `version`；
 2. 更新 `CHANGELOG.md`；
-3. `npm run check`；
-4. `npm run package:sdk` → `gh release create v<ver> ...`；
-5. 发布后 `npm run package:template`，用于同步模板/技能。
+3. 把 `template/package.json` 里的 SDK Release 版本号改成新版本；
+4. `npm run check`；
+5. `npm run package:sdk` → `gh release create v<ver> ...`；
+6. 需要同步技能时，把 `template/` 同步到 `skills/mirabox-plugin-builder`（`scripts/sync-template.mjs`）。
 
 ## 常见坑
 
@@ -84,5 +86,7 @@ pi.saveSettings();          // 提交时
   `Promise.withResolvers is not a function`，先确认 `node -v`（应 ≥ 22.18），
   再检查 PATH 里有没有旧 node（例如 `%USERPROFILE%\node_modules\.bin\node`）。
 - **从 git 安装 SDK** 会触发 `prepare` 构建；只是用 SDK 的话优先装 Release 的 tgz。
-- 模板里的 `mirabox-plugin-sdk` 在仓库内指向 `packages/sdk`；**不要**手工改回 vendor tgz，
-  发布时由 `npm run package:template` 生成。
+- 模板的 `mirabox-plugin-sdk` 固定指向某个 Release tgz（`template/package.json`），
+  **不要**改成本地路径；发新版时只改版本号，复制出去的模板就不需要额外处理。
+- `skills/` 是 git submodule：首次 clone 用 `git clone --recursive`，或
+  `git submodule update --init --recursive`。

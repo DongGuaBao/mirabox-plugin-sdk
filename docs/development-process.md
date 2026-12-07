@@ -48,7 +48,7 @@ com.mirabox.streamdock.templates.sdPlugin/
 
 ### Step 2 — 复制模板并命名
 
-1. 复制模板目录到项目目录（本仓库为 `templates/base/`，Skill 中为 `assets/plugin-template/`）。仓库内模板对 `packages/sdk` 是本地依赖；发布模板时用 `npm run package:template` 生成带 `vendor/` SDK 发行包的版本。使用翻译功能时，可从 `.env.example` 创建本地 `.env`
+1. 复制模板目录到项目目录（本仓库为 `template/`，Skill 中为 `assets/plugin-template/`）。模板直接依赖 SDK 的 Release tgz，复制后 `npm install` 即可；发新版 SDK 时只需同步模板里的版本号。使用翻译功能时，可从 `.env.example` 创建本地 `.env`
 2. 按目标宿主重命名目录：StreamDock 用 `.sdPlugin`，Craft 用 `.mPanelPlugin`；反向域名主体小写，后缀大小写保持准确。
 3. 模板里需要**同步改名**的耦合点（漏改会导致 action 不工作）：
     - `manifest.json`：`Name / Description / Category / Author / URL`、

@@ -1,0 +1,3 @@
+[submodule "skills/mirabox-plugin-builder"]
+	path = skills/mirabox-plugin-builder
+	url = https://github.com/DongGuaBao/mirabox-plugin-builder

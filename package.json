@@ -1,22 +1,76 @@
 {
-  "name": "mirabox-plugin-dev",
-  "version": "2.3.0",
-  "private": true,
-  "type": "module",
-  "workspaces": [
-    "packages/*",
-    "templates/*"
-  ],
-  "scripts": {
-    "build": "npm run build -w packages/sdk",
-    "check": "npm run check -w packages/sdk",
-    "test": "npm run check -w packages/sdk",
-    "typecheck": "npm run typecheck -w packages/sdk",
-    "dev": "npm run dev -w templates/base",
-    "dev:craft": "npm run dev:craft -w templates/base",
-    "build:template": "npm run build -w templates/base",
-    "build:template:craft": "npm run build:craft -w templates/base",
-    "package:sdk": "npm pack -w packages/sdk",
-    "package:template": "node scripts/package-template.mjs"
-  }
+    "name": "mirabox-plugin-sdk",
+    "version": "2.3.0",
+    "type": "module",
+    "description": "StreamDock plugin development SDK",
+    "author": "MiraBox",
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/DongGuaBao/mirabox-plugin-sdk"
+    },
+    "main": "./dist/index.cjs",
+    "module": "./dist/index.mjs",
+    "types": "./dist/index.d.mts",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.mts",
+            "import": "./dist/index.mjs",
+            "require": "./dist/index.cjs"
+        },
+        "./node": {
+            "types": "./dist/node/index.d.mts",
+            "import": "./dist/node/index.mjs",
+            "require": "./dist/node/index.cjs"
+        },
+        "./web": {
+            "types": "./dist/web/index.d.mts",
+            "import": "./dist/web/index.mjs"
+        },
+        "./property": {
+            "types": "./dist/web/property.d.mts",
+            "import": "./dist/web/property.mjs"
+        },
+        "./ui": {
+            "types": "./dist/web/ui/index.d.mts",
+            "import": "./dist/web/ui/index.mjs"
+        },
+        "./types": {
+            "types": "./dist/types.d.mts"
+        },
+        "./text-metrics": {
+            "types": "./dist/text-metrics/text-metrics.d.mts",
+            "import": "./dist/text-metrics/text-metrics.mjs",
+            "require": "./dist/text-metrics/text-metrics.cjs"
+        }
+    },
+    "files": [
+        "dist"
+    ],
+        "peerDependencies": {
+        "vue": "^3.5.43"
+    },
+    "devDependencies": {
+        "@types/node": "^26.6.2",
+        "tsdown": "^0.23.0",
+        "typescript": "^7.0.2"
+    },
+    "scripts": {
+        "typecheck": "tsc -p tsconfig.json --noEmit --pretty false",
+        "test:send-buffer": "node test/send-buffer.mjs",
+        "test:log-safety": "node test/log-safety.mjs",
+        "check": "npm run build && npm run test:send-buffer && npm run test:log-safety && tsc --ignoreConfig --noEmit --strict --skipLibCheck --module nodenext test/public-api.mts && node --test test/host-protocol.mjs test/plugin-lifecycle.mjs",
+        "test": "npm run check",
+        "test:package": "node test/package.mjs",
+        "generate:font-widths": "node script/generate-font-widths.cjs",
+        "build": "npm run typecheck && tsdown",
+        "prepublishOnly": "npm run check && npm run test:package",
+        "prepare": "npm run build",
+        "install:template": "npm --prefix template install",
+        "dev": "npm --prefix template run dev",
+        "dev:craft": "npm --prefix template run dev:craft",
+        "build:template": "npm --prefix template run build",
+        "build:template:craft": "npm --prefix template run build:craft",
+        "package:sdk": "npm pack"
+    }
 }

@@ -30,11 +30,11 @@
 
 ## 可运行示例
 
-完整、可构建、可装进宿主的示例只有一个：**[`templates/base`](../templates/base)**。
+完整、可构建、可装进宿主的示例只有一个：**[`template`](../template)**。
 文档里提到的“模板”都指它。仓库根目录的 `examples/` 放的是聚焦片段，不能单独运行。
 
 ## 维护约定
 
 - 改 SDK 行为时同步改这里对应的文档；
-- 文档里的路径以仓库根目录为基准（如 `templates/base/src/node/index.ts`）；
+- 文档里的路径以仓库根目录为基准（如 `template/src/node/index.ts`）；
 - `mirabox-plugin-builder` 里的 `references/` 以本目录为准，发布时同步。

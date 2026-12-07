@@ -11,7 +11,7 @@
         "translate:check": "node ./script/translate.cjs --dry-run"
     },
     "dependencies": {
-        "mirabox-plugin-sdk": "file:../../packages/sdk",
+        "mirabox-plugin-sdk": "https://github.com/DongGuaBao/mirabox-plugin-sdk/releases/download/v2.3.0/mirabox-plugin-sdk-2.3.0.tgz",
         "terser": "^5.51.2",
         "vue": "^3.5.45"
     },
