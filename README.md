@@ -1,0 +1,106 @@
+# mirabox-plugin-dev
+
+StreamDock / MiraBox Craft 插件开发的**单一仓库**：SDK 源码、可运行模板、协议文档和示例都在这里。
+
+> 以前 SDK、模板、AI 技能分在三个仓库，文档和模板各存一份，经常对不上版本。
+> 现在模板与文档直接跟着 SDK 代码走；AI 读一个仓库就能拿到全部上下文。
+
+## 仓库结构
+
+```
+.
+├─ packages/sdk/          SDK 源码（发布到 GitHub Releases）
+├─ templates/base/        唯一模板：可直接构建、安装的完整插件
+├─ examples/              聚焦示例片段（复制到你的插件里用）
+├─ docs/                  协议与开发文档（唯一知识源）
+├─ scripts/               发布与打包脚本
+├─ AGENTS.md              AI / 自动化代理的入口说明
+└─ CHANGELOG.md
+```
+
+## 快速开始
+
+需要 **Node.js ≥ 22.18**（tsdown 的要求；宿主运行时仍然是自带的 `node20.exe`）。
+
+```sh
+git clone https://github.com/DongGuaBao/mirabox-plugin-sdk
+cd mirabox-plugin-sdk
+npm install          # 安装 workspace 依赖，并自动构建 SDK
+npm run build        # 只构建 SDK
+npm run check        # 构建 + 类型检查 + 全部测试
+```
+
+跑模板：
+
+```sh
+npm run dev            # 模板 dev（StreamDock）
+npm run dev:craft      # 模板 dev（Craft）
+npm run build:template # 产出模板插件
+```
+
+把模板复制成新插件：
+
+```sh
+cp -r templates/base ../com.example.myplugin.sdPlugin
+cd ../com.example.myplugin.sdPlugin
+npm install
+```
+
+模板在仓库内通过 `file:../../packages/sdk` 直接使用本地 SDK 源码；要发给别人时用
+`npm run package:template` 生成带 `vendor/` SDK 发行包的独立模板。
+
+## 安装 SDK
+
+已发布的版本（不需要构建）：
+
+```sh
+npm install https://github.com/DongGuaBao/mirabox-plugin-sdk/releases/download/v2.3.0/mirabox-plugin-sdk-2.3.0.tgz
+```
+
+也可以直接从仓库装（会执行 `prepare` 构建，要求 Node ≥ 22.18）：
+
+```sh
+npm install https://github.com/DongGuaBao/mirabox-plugin-sdk
+```
+
+导入入口：
+
+| 入口 | 用途 |
+| --- | --- |
+| `mirabox-plugin-sdk/node` | Node 后端 `Plugin` / `Action` |
+| `mirabox-plugin-sdk/web` | Web 后端 |
+| `mirabox-plugin-sdk/property` | PI `Property` |
+| `mirabox-plugin-sdk/ui` | PI 的 `Mi*` Vue 组件 |
+| `mirabox-plugin-sdk/types` | 宿主协议类型 |
+
+## 文档
+
+从 [docs/README.md](docs/README.md) 开始。新手按顺序读：
+
+1. [开发流程](docs/development-process.md)
+2. [SDK API](docs/sdk-api.md)
+3. [PI 表单与 settings](docs/property-inspector.md)
+4. [宿主协议差异](docs/host-protocol.md)
+
+## 发布
+
+```sh
+# 1. 改 packages/sdk/package.json 版本
+# 2. 更新 CHANGELOG.md
+npm run check
+npm run package:sdk                      # 生成 packages/sdk/mirabox-plugin-sdk-<ver>.tgz
+gh release create v<ver> <tgz> --title "..."
+```
+
+生成独立模板（带 SDK tgz，供复制/技能分发）：
+
+```sh
+npm run package:template    # 输出到 dist/template/base
+```
+
+## 相关仓库
+
+- [mirabox-plugin-builder](https://github.com/DongGuaBao/mirabox-plugin-builder)：AI 技能外壳，
+  其模板与 `docs/` 从本仓库生成
+- [mirabox-plugin-templates](https://github.com/DongGuaBao/mirabox-plugin-templates)：已归档，
+  内容已并入本仓库的 `templates/base`

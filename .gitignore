@@ -8,3 +8,5 @@ worktrees/
 
 
 log/
+*.tgz
+*.tsbuildinfo
