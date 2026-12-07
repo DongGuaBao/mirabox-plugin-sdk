@@ -101,6 +101,6 @@ npm run package:template    # 输出到 dist/template/base
 ## 相关仓库
 
 - [mirabox-plugin-builder](https://github.com/DongGuaBao/mirabox-plugin-builder)：AI 技能外壳，
-  其模板与 `docs/` 从本仓库生成
+  其模板与 `docs/` 在发布时从本仓库同步
 - [mirabox-plugin-templates](https://github.com/DongGuaBao/mirabox-plugin-templates)：已归档，
   内容已并入本仓库的 `templates/base`

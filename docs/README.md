@@ -37,4 +37,4 @@
 
 - 改 SDK 行为时同步改这里对应的文档；
 - 文档里的路径以仓库根目录为基准（如 `templates/base/src/node/index.ts`）；
-- `mirabox-plugin-builder` 的 `references/` 由发布脚本从本目录同步。
+- `mirabox-plugin-builder` 里的 `references/` 以本目录为准，发布时同步。
