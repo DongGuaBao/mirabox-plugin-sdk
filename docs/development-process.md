@@ -48,7 +48,20 @@ com.mirabox.streamdock.templates.sdPlugin/
 
 ### Step 2 — 复制模板并命名
 
-1. 复制模板目录到项目目录（本仓库为 `template/`，Skill 中为 `assets/plugin-template/`）。模板直接依赖 SDK 的 Release tgz，复制后 `npm install` 即可；发新版 SDK 时只需同步模板里的版本号。使用翻译功能时，可从 `.env.example` 创建本地 `.env`
+1. 在当前目录合并模板（模板唯一源是 SDK 包里的 `template/`）：
+
+   ```sh
+   mkdir com.example.myplugin.sdPlugin
+   cd com.example.myplugin.sdPlugin
+   npm init -y
+   npm install https://github.com/DongGuaBao/mirabox-plugin-sdk
+   npx mirabox-plugin-sdk copy-template .
+   npm install
+   ```
+
+   `copy-template .` 会保留包名和已安装的 SDK 版本，跳过 `node_modules` / `build` / `.env`。
+   模板直接依赖 SDK 的 Release tgz，复制后 `npm install` 即可；发新版 SDK 时只需同步模板里的版本号。
+   使用翻译功能时，可从 `.env.example` 创建本地 `.env`
 2. 按目标宿主重命名目录：StreamDock 用 `.sdPlugin`，Craft 用 `.mPanelPlugin`；反向域名主体小写，后缀大小写保持准确。
 3. 模板里需要**同步改名**的耦合点（漏改会导致 action 不工作）：
     - `manifest.json`：`Name / Description / Category / Author / URL`、
@@ -62,7 +75,7 @@ com.mirabox.streamdock.templates.sdPlugin/
 ### Step 3 — 写 manifest.json
 
 按需求增删 `Actions`、设 `Controllers`、`States`、`Settings` 默认值、
-`Software.MinimumVersion`、`Nodejs.Version`。字段全集见 `references/manifest.md`。
+`Software.MinimumVersion`、`Nodejs.Version`。字段全集见 `manifest.md`。
 
 模板源 manifest 填 StreamDock 的 Controllers，Craft 构建会将每个 action 的 Controllers 设为 `["SecondaryScreen"]`。打包给 Craft 时，manifest 里
 每一个 action 的 `Settings` 都必须提供 `ActionGeometry: { width, height }`
@@ -82,7 +95,7 @@ PI 要通过 `sendToPlugin` 把目标宽高发给当前 Action，后端按目标
 为每个 action 写一个 class（继承 `Action`），实现需要的事件处理器，然后通过
 `plugin.action["name"]` 或 `plugin.regActionClass("name", Class)` 注册。
 可用 API（`setImage / setTitle / setState / setSettings / showOk / showAlert / openUrl ...`）
-见 `references/sdk-api.md`，事件与 payload 见 `references/events.md`。
+见 `sdk-api.md`，事件与 payload 见 `events.md`。
 Action 有自定义 Settings 时，从 `src/share/<action>.ts` 导入类型并在 class 内声明
 `declare settings: XxxSettings`，直接类型安全地访问 `this.settings`。
 
@@ -105,9 +118,9 @@ Settings 类型，使用 `Property.getReactiveInstance<XxxSettings>()` 获取响
 用 `v-model="property.settings.xxx"` 绑定数据（自动持久化）。
 用 `property.willAppear` 执行依赖插件连接或 settings 的初始化，禁止把 `onMounted`
 当作插件初始化成功。需要 PI 调后端并取返回值、或打开独立配置窗口时，读取
-`references/rpc-and-subwindows.md`，按模板的 `getPluginProxy` / `callPlugin` 与
+`rpc-and-subwindows.md`，按模板的 `getPluginProxy` / `callPlugin` 与
 `openSubWindows` 模式实现。
-Craft PI 若需要修改副屏组件坐标，使用 `references/qt-webchannel.md` 的可选适配器；
+Craft PI 若需要修改副屏组件坐标，使用 `qt-webchannel.md` 的可选适配器；
 只在检测到 `window.qt.webChannelTransport` 后惰性初始化。
 **没有配置项就可以删掉 PI**：去掉 manifest 里的 `PropertyInspectorPath`，
 删除对应的 `.vue` 文件。
@@ -120,11 +133,11 @@ Craft PI 若需要修改副屏组件坐标，使用 `references/qt-webchannel.md
 `npm run translate`。Node 后端在 import SDK 时即可通过 `Plugin.getI18n()` 获取与 PI
 `Property.getI18n()` 同形状的 `Localization` Proxy，缺失 key 返回 key 本身。JSON 结构、
 脚本配置与验证方法见
-`references/localization.md`。
+`localization.md`。
 
 ### Step 7 — 安装依赖、构建、安装
 
-**以下构建复用要求仅针对使用本技能内置模板的项目。** 优先保留 `script/build.cjs`、`script/target.cjs` 和原 npm 构建入口。项目特有的资源复制、原生依赖分发、归档等行为，优先加入原构建流程，或由原脚本调用辅助脚本；不要仅为新增打包步骤另起一套替代构建脚本。
+**以下构建复用要求仅针对使用本模板内置模板的项目。** 优先保留 `script/build.cjs`、`script/target.cjs` 和原 npm 构建入口。项目特有的资源复制、原生依赖分发、归档等行为，优先加入原构建流程，或由原脚本调用辅助脚本；不要仅为新增打包步骤另起一套替代构建脚本。
 
 Node 后端固定沿用 TypeScript → ncc，严禁改用 esbuild、Rollup、webpack、tsup 等其他打包器，或额外引入另一套后端打包流程。优先让 ncc 打包依赖；仅在实际验证 ncc 无法正确处理某项依赖后，对该项使用 ncc 的 external，记录具体原因，在原 `build.cjs` 中复制必需的 `.node`、DLL、运行时入口或其他文件，并从最终安装目录验证加载。不要仅因依赖含原生模块或动态路径就预先 external；不能以 external 为由更换打包器。模板原有的 Vite 前端构建不变。
 
@@ -161,4 +174,4 @@ npm run build:craft # 构建 + 自动安装到 MiraBox Craft
 
 要同时装两个宿主就跑 `npm run build && npm run build:craft`。
 
-交付前对照 `references/checklist.md` 自查。
+交付前对照 `checklist.md` 自查。

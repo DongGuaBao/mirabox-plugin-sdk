@@ -1,25 +1,33 @@
 # 更新记录
 
-## 未发布 — 仓库合并
+## 3.0.0 — 2026-12-07
+
+### 破坏性变更
+
+- `mirabox-plugin-sdk/text-metrics`：字体宽度表改为压缩数据，使用前必须初始化：
+
+  ```ts
+  import { initFontWidths, measureSvgText } from "mirabox-plugin-sdk/text-metrics";
+  await initFontWidths();
+  measureSvgText("text", { fontSize: 16 });
+  ```
+
+  `measureSvgText` 与 `supportedSvgFonts` 在初始化前调用会抛错。`initFontWidths()` 可并发调用，重复调用无副作用。
+
+### 新增
+
+- 安装包内提供插件模板 `template/` 与开发文档 `docs/`。
+- 新增命令行工具 `mirabox-plugin-sdk copy-template <目录>`：将模板复制或合并到插件项目。
+- 支持通过 `mirabox-plugin-sdk/package.json` 读取包信息。
+- `text-metrics` 新增 `initFontWidths()`；字体数据压缩后包体积减小。
 
 ### 变更
 
-- SDK、插件模板、开发文档合并为**单一仓库**：
-  - 仓库根目录仍是 SDK 包（`src/`、`dist/`、`package.json` 不变），
-    `https://github.com/DongGuaBao/mirabox-plugin-sdk` 这个安装地址继续可用；
-  - `template/`：唯一模板，纯文件，直接依赖 SDK 的 Release tgz，复制后 `npm install` 即可；
-  - `skills/mirabox-plugin-builder/`：AI 技能，以 git submodule 引用 builder 仓库；
-  - `docs/`：协议与开发文档，成为唯一知识源；
-  - `examples/`：聚焦片段；`AGENTS.md`：AI/自动化代理入口。
-- `mirabox-plugin-templates` 仓库删除，内容并入 `template/`。
-- `mirabox-plugin-builder` 的模板与 `references/` 在发布时从本仓库同步。
+- 模板与文档随 SDK 版本一同发布，避免模板与 SDK 版本不一致。
 
-### 注意
+### 说明
 
-- 构建 SDK / 模板需要 Node **≥ 22.18**（宿主插件运行时仍是自带的 `node20.exe`）。
-- 本仓库根目录执行 `npm install`、`npm run check`；模板是独立目录，首次需
-  `npm run install:template`。
-- 从 git 安装 SDK 时会照常执行 `prepare` 构建，行为与 2.3.0 之前一致。
+- 构建 SDK 源码需要 Node.js 22.18+；使用已发布的 SDK 构建插件只需 Node.js 20.19+ 或 22.12+。
 
 ## 2.3.0 — 2026-12-05
 

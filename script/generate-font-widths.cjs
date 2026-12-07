@@ -51,5 +51,6 @@ run(executable, executableArguments, {
     cwd: root,
     env: { ...buildEnvironment, PATH: `${path.join(qtRoot, "bin")};${buildEnvironment.PATH || ""}` },
 });
+if (!validationArgument) require("./compress-font-widths.cjs").compressFontWidths(output);
 fs.rmSync(build, { recursive: true, force: true });
 console.log(validationArgument ? "Generated Qt validation measurements" : `Generated ${output}`);

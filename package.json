@@ -1,10 +1,22 @@
 {
     "name": "mirabox-plugin-sdk",
-    "version": "2.3.0",
+    "version": "3.0.0",
     "type": "module",
-    "description": "StreamDock plugin development SDK",
+    "description": "SDK for building StreamDock and MiraBox Craft plugins",
+    "keywords": [
+        "streamdock",
+        "mirabox",
+        "craft",
+        "streamdeck",
+        "plugin",
+        "sdk"
+    ],
     "author": "MiraBox",
     "license": "MIT",
+    "homepage": "https://github.com/DongGuaBao/mirabox-plugin-sdk#readme",
+    "bugs": {
+        "url": "https://github.com/DongGuaBao/mirabox-plugin-sdk/issues"
+    },
     "repository": {
         "type": "git",
         "url": "https://github.com/DongGuaBao/mirabox-plugin-sdk"
@@ -18,6 +30,7 @@
             "import": "./dist/index.mjs",
             "require": "./dist/index.cjs"
         },
+        "./package.json": "./package.json",
         "./node": {
             "types": "./dist/node/index.d.mts",
             "import": "./dist/node/index.mjs",
@@ -45,9 +58,16 @@
         }
     },
     "files": [
-        "dist"
+        "dist",
+        "docs",
+        "template",
+        "bin",
+        "CHANGELOG.md"
     ],
-        "peerDependencies": {
+    "bin": {
+        "mirabox-plugin-sdk": "./bin/cli.mjs"
+    },
+    "peerDependencies": {
         "vue": "^3.5.43"
     },
     "devDependencies": {
@@ -59,7 +79,7 @@
         "typecheck": "tsc -p tsconfig.json --noEmit --pretty false",
         "test:send-buffer": "node test/send-buffer.mjs",
         "test:log-safety": "node test/log-safety.mjs",
-        "check": "npm run build && npm run test:send-buffer && npm run test:log-safety && tsc --ignoreConfig --noEmit --strict --skipLibCheck --module nodenext test/public-api.mts && node --test test/host-protocol.mjs test/plugin-lifecycle.mjs",
+        "check": "npm run build && npm run test:send-buffer && npm run test:log-safety && node test/text-metrics.mjs && tsc --ignoreConfig --noEmit --strict --skipLibCheck --module nodenext test/public-api.mts && node --test test/host-protocol.mjs test/plugin-lifecycle.mjs",
         "test": "npm run check",
         "test:package": "node test/package.mjs",
         "generate:font-widths": "node script/generate-font-widths.cjs",
@@ -71,6 +91,7 @@
         "dev:craft": "npm --prefix template run dev:craft",
         "build:template": "npm --prefix template run build",
         "build:template:craft": "npm --prefix template run build:craft",
-        "package:sdk": "npm pack"
+        "package:sdk": "npm pack",
+        "sync-docs": "node scripts/sync-docs.mjs"
     }
 }

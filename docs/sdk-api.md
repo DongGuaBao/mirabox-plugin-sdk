@@ -308,3 +308,21 @@ import type {} from "mirabox-plugin-sdk/types";
 
 - `Window` 接口：`window.i18n`（i18n Proxy）、`window.argv`（启动参数）
 - `StreamDockEvents` 命名空间：`WillAppear`、`KeyUp`、`DidReceiveSettings` 等事件类型
+
+## 六、文字宽度测量
+
+用于在不依赖 Canvas 的场景估算 SVG 文本宽度（例如把文字画成图片前计算尺寸）。
+
+```typescript
+import { initFontWidths, measureSvgText, supportedSvgFonts } from "mirabox-plugin-sdk/text-metrics";
+
+await initFontWidths(); // 必须先初始化一次；并发或重复调用安全
+
+const width = measureSvgText("Hello", { fontSize: 24 });
+const spaced = measureSvgText("Hello", { fontSize: 24, letterSpacing: 2 });
+const fonts = supportedSvgFonts(); // 可用字体名
+```
+
+- `initFontWidths()` 从包内 gzip 数据恢复字体表；初始化前调用测量函数会抛错。
+- 测量基于字体宽度表近似，不依赖 Canvas，Node 后端与 PI 均可使用。
+- `family` 支持逗号分隔的字体列表；匹配不到时回退 `Segoe UI`。多行文本按最宽一行计算。

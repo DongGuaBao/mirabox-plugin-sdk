@@ -2,6 +2,9 @@
 
 给 AI / 自动化代理的仓库入口。先读完本文件，再按任务去读对应文档。
 
+> 本文件只服务于**开发这个 SDK 仓库**的代理，不会随 npm 包发布。
+> 使用这个 SDK 写插件的人 / agent 请看 `README.md` 和 `docs/`。
+
 ## 这是什么
 
 StreamDock / MiraBox Craft 插件开发仓库，一个仓库同时包含：
@@ -9,8 +12,7 @@ StreamDock / MiraBox Craft 插件开发仓库，一个仓库同时包含：
 - 仓库根目录：SDK 源码（`src/`、`test/`），TypeScript，用 `tsdown` 构建到 `dist/`
 - `template/`：**唯一可运行模板**（Node 后端 + Web 后端 + PI + 构建脚本），纯文件，不单独建仓库
 - `skills/mirabox-plugin-builder/`：AI 技能，git submodule
-- `docs/`：开发文档（唯一知识源）
-- `examples/`：聚焦片段，不能单独运行
+- `docs/`：随 SDK 发布的开发文档（由 `skills/.../references` 同步）
 
 不要新建“第二套模板”或复制 SDK；改 SDK 就改 `src/`。
 
@@ -25,10 +27,31 @@ npm run dev              # 用模板跑 StreamDock 开发
 npm run dev:craft        # 用模板跑 Craft 开发
 npm run build:template
 npm run package:sdk      # 打 SDK tgz
+npx mirabox-plugin-sdk copy-template .   # 在当前目录（npm init 之后）合并模板
 ```
 
 要求 Node **≥ 22.18**（tsdown 的要求）。宿主插件运行时用的是宿主自带的
 `node20.exe`，与这里的构建 Node 不是一回事。
+
+## skills 子模块
+
+`skills/mirabox-plugin-builder/` 是独立仓库，在这里直接开发技能：
+
+```sh
+cd skills/mirabox-plugin-builder
+git switch main            # submodule 默认可能是 detached HEAD
+# 编辑 SKILL.md / references / scripts
+git add -A && git commit -m "..." && git push
+cd ../..
+git add skills/mirabox-plugin-builder   # 记录新的 submodule 指针
+```
+
+`references/` 是开发文档的**正式来源**：改文档在
+`skills/mirabox-plugin-builder/references/` 里改，然后在仓库根执行
+`npm run sync-docs`，把同名文件覆盖到 `docs/`（`-- --check` 只校验）。
+不要反向修改 `docs/` 再同步回去。
+
+模板的唯一源是 SDK 的 `template/`（`npx mirabox-plugin-sdk copy-template .`）。
 
 ## 读文档的顺序
 
@@ -41,6 +64,9 @@ npm run package:sdk      # 打 SDK tgz
 | 交付前 | `docs/checklist.md` |
 
 需要可运行参考时看 `template/src/`，不要凭空猜 API。
+
+从 npm / git 安装后，`node_modules/mirabox-plugin-sdk` 里会带上 `template/` 和 `docs/`，
+在依赖目录里就能直接读到模板和文档。
 
 ## 硬性约定
 

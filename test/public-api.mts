@@ -1,5 +1,15 @@
 import { Action } from "mirabox-plugin-sdk/node";
 import { Property } from "mirabox-plugin-sdk/property";
+import { initFontWidths, measureSvgText, supportedSvgFonts } from "mirabox-plugin-sdk/text-metrics";
+
+async function checkTextMetrics() {
+    await initFontWidths();
+    const width: number = measureSvgText("text", { fontSize: 16, letterSpacing: 1 });
+    const fonts: readonly string[] = supportedSvgFonts();
+    // @ts-expect-error fontSize is required
+    measureSvgText("text", {});
+    return [width, fonts];
+}
 
 interface Backend {
     readValue(id: number): string;
