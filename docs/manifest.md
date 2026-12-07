@@ -157,4 +157,4 @@ Control Bar（旧称 Touchbar）仍使用 `Controllers: ["Keypad"]`；StreamDock
 
 ## 完整示例
 
-见模板 `templates/base/manifest.json`（一个可在两个宿主构建的示例动作）。
+见模板目录的 `manifest.json`（一个可在两个宿主构建的示例动作）。
