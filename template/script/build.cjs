@@ -4,6 +4,12 @@ const { execSync } = require("child_process");
 const { resolveTarget, HOSTS } = require("./target.cjs");
 const ROOT = path.resolve(__dirname, "../");
 
+/** 直接 `node script/build.cjs` 时 PATH 里没有 npm 注入的 .bin，这里显式解析。 */
+const bin = (name) => {
+    const executable = path.join(ROOT, "node_modules", ".bin", name + (process.platform === "win32" ? ".cmd" : ""));
+    return fs.existsSync(executable) ? `"${executable}"` : name;
+};
+
 // 构建目标：默认 StreamDock，传 -craft 构建 Craft。
 const { host, manifest, pluginName: PluginName, pluginPath: PluginPath } = resolveTarget(process.argv, ROOT);
 console.log(`开始执行自动化构建... 目标宿主: ${host}（${HOSTS[host].suffix}）`);
@@ -40,10 +46,10 @@ if (!fs.existsSync(SRC_FILE)) {
 if (!fs.existsSync(path.join(__dirname, "../src/native"))) {
     buildNative = false;
 }
-if (buildWeb) execSync("npx vite build", { stdio: "inherit" });
+if (buildWeb) execSync(`${bin("vite")} build`, { stdio: "inherit" });
 if (buildNode) {
-    execSync(`tsc -p "${path.join(ROOT, "./tsconfig.ncc.json")}"`, { stdio: "inherit" });
-    execSync(`ncc build --no-cache -m "${path.join(ROOT, "./build/tsc_build/node/index.js")}" -o "${path.join(ROOT, "./build/ncc_build")}"`, { stdio: "inherit" });
+    execSync(`${bin("tsc")} -p "${path.join(ROOT, "./tsconfig.ncc.json")}"`, { stdio: "inherit" });
+    execSync(`${bin("ncc")} build --no-cache -m "${path.join(ROOT, "./build/tsc_build/node/index.js")}" -o "${path.join(ROOT, "./build/ncc_build")}"`, { stdio: "inherit" });
 }
 if (buildNative) {
     let nativeModules = [];
@@ -57,7 +63,7 @@ if (buildNative) {
     });
     for (const module of nativeModules) {
         try {
-            execSync("node-gyp configure build", {
+            execSync(`${bin("node-gyp")} configure build`, {
                 cwd: path.join(__dirname, "../src/native", module),
                 stdio: "inherit",
             });
@@ -69,7 +75,13 @@ if (buildNative) {
 }
 
 try {
-    fs.mkdirSync(path.join(PluginPath, "plugin"), { recursive: true });
+    fs.mkdirSync(PluginPath, { recursive: true });
+    if (buildNode) {
+        fs.mkdirSync(path.join(PluginPath, "plugin"), { recursive: true });
+    } else {
+        // 纯 Web 构建：清掉目标目录里可能残留的 Node 产物。
+        fs.rmSync(path.join(PluginPath, "plugin"), { recursive: true, force: true });
+    }
 } catch {}
 
 try {

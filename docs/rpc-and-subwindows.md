@@ -1,6 +1,6 @@
 # RPC 与 Property Inspector 子窗口
 
-本页以新版 `templates/src/web/front/action1.vue`、`front/sub.vue` 和
+本页以新版 `src/web/front/action1.vue`、`src/web/front/sub.vue` 和
 `src/node/index.ts` 为准。涉及 RPC 或子窗口时读取本页。
 
 ## RPC：PI 调用当前 Action 后端方法

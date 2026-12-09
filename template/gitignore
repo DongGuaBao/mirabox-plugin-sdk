@@ -1,9 +1,11 @@
 dist/
 build/
 node_modules/
-vendor/plugin-sdk/
+vendor/
 .env
 worktrees/
 *.node
 .vs/
 x64/
+*.tsbuildinfo
+log/

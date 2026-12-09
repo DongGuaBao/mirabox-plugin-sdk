@@ -13,19 +13,21 @@
 
 ## manifest
 
-- [ ] `CodePathWin` / `CodePathMac`（或 `CodePath`）指向 `plugin/index.js`
-- [ ] 用内置 Node 则有 `Nodejs: { "Version": "20" }`
+- [ ] `CodePath` 指向 `plugin/index.js`（Node 后端）或 `index.html`（Web 后端）
+- [ ] Node 后端声明 `Nodejs: { "Version": "20" }`；Web 后端不声明
 - [ ] 每个 action 至少 1 个 `States`
 - [ ] **打包给 Craft 时：每个 action 的 `Settings` 都含 `ActionGeometry: { width, height }`**（拖出时的默认尺寸，逐个 action 都要写；StreamDock 忽略此字段）
 
 ## 后端 plugin/index.js
 
 - [ ] Action 类直接声明 `willAppear`/`keyUp` 等钩子（不要用 `_` 前缀——那是 SDK 内部方法）
+- [ ] `willDisappear` 只停止高开销渲染（计时/倒计时继续）；StreamDock 用 `deleteAction` 停止计时器/音频/监听器并释放资源；Craft 没有 `deleteAction`、删除 action 无事件，用 `willDisappear` 兜底清理
 - [ ] 若依赖具体 StreamDock 型号，在 `startPlugin()` 前调用 `Plugin.enableDeviceModelDiscovery()`，并处理 `deviceModel` 为 `undefined`
-- [ ] 改了普通 settings 的地方调用了 `plugin.setSettings(context, this.settings)` 持久化；Craft `ActionGeometry` 除外
+- [ ] 改了普通 settings 的地方调用 `this.saveSettings()` 或 `plugin.setSettings(context, this.settings)` 持久化；Craft `ActionGeometry` 除外
+- [ ] 自绘多状态时先 `setState` 再 `setImage`（`setState` 会清空当前自定义图像）
 - [ ] 异常有 `try/catch` 或错误回调，失败时 `plugin.showAlert(context)`
-- [ ] 用 SVG 时只用 SVG Tiny 1.2 支持的特性；颜色用 `rgb()`/颜色名，不用 `#`
-- [ ] SDKVersion 3 优先使用事件中的实际宽高；旧版普通 Keypad 为 144×144；Knob 默认 144×144，开启设备探查且 `deviceModel?.includes("N4")` 时为 176×112；Control Bar / Card 按各自尺寸规则绘制
+- [ ] 用 SVG 时只用 SVG Tiny 1.2 支持的特性；颜色用 `rgb()`/颜色名，不用 `#`；dataURL 用 `encodeURIComponent` 编码
+- [ ] SDKVersion 3 的普通按键/Card 使用事件中的实际宽高；**旋钮事件没有宽高**，使用缓存尺寸；旧版普通 Keypad 为 144×144；Knob 默认 144×144，开启设备探查且 `deviceModel?.includes("N4")` 时为 176×112；Control Bar / Card 按各自尺寸规则绘制
 - [ ] Craft action 使用 `SecondaryScreen`，每次按最新 `ActionGeometry` 渲染，没有固定 144×144
 - [ ] Craft 输出尺寸由插件决定；`ActionGeometry` 采用宿主回填值，并与最后输出图片实际宽高一致
 - [ ] PI 改尺寸使用 `sendToPlugin`，Node Action 输出目标尺寸图片，再等待宿主 `didReceiveSettings` 确认自动持久化结果
@@ -58,6 +60,8 @@
 - [ ] 使用内置模板时，特殊打包行为优先扩展原 `script/build.cjs` 及配套入口；若确实替换，已按实际模板核对版本号、默认构建、`-web` / `-node` / `-native` 及组合、宿主参数、输出与安装等全部语义并验证；本项不要求非模板项目改造
 
 - [ ] `npm install` 成功
+- [ ] `npm run typecheck` 通过（`vue-tsc` 覆盖 PI `.vue`，`tsc` 覆盖 Node）
 - [ ] 使用内置模板时，Node 后端仍由 TypeScript → ncc 打包，未引入其他后端打包器；每个 external 都有实际无法由 ncc 正确处理的依据，必要文件已随包复制，并在最终安装目录验证加载；原有 Vite 前端构建保留
-- [ ] `npm run build` 成功，生成了 `build/vite_build/` + `build/ncc_build/`
+- [ ] `npm run build` 成功：Node 后端生成 `build/vite_build/` + `build/ncc_build/`；纯 Web 后端只生成 `build/vite_build/`，不产生 `plugin/`
+- [ ] 需要沙箱验证时设置 `MIRABOX_PLUGIN_OUTPUT_DIR`，构建产物未写入宿主插件目录
 - [ ] `plugin/log/` 里没有未处理异常

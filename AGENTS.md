@@ -91,11 +91,11 @@ pi.saveSettings();          // 提交时
 
 注册前的保存请求会排队（同一 context 只留最后一份），注册后自动补发。
 
-## 测试与宿主
+## 测试
 
-- `npm run check` 覆盖 SDK 单元/协议测试。
-- `docs/virtual-host.md` 说明如何用虚拟宿主做端到端验证。
-- 真实插件测试优先用虚拟宿主，不要求连硬件。
+- `npm run check` 覆盖 SDK 单元/协议测试、text-metrics 与 CLI。
+- 模板 `npm run typecheck` 覆盖 PI/Web 与 Node 类型检查。
+- 真实插件验证需要连接宿主设备。
 
 ## 发布
 

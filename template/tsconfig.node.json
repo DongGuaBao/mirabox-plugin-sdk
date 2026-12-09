@@ -2,6 +2,7 @@
     "include": ["./src/node/**/*.ts", "src/share/**/*"],
     "compilerOptions": {
         "composite": true,
+        "tsBuildInfoFile": "./build/tsconfig.node.tsbuildinfo",
         "module": "nodenext",
         "moduleDetection": "force",
         "moduleResolution": "nodenext",

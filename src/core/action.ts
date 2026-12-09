@@ -105,8 +105,8 @@ export class Action {
 
     /**
      * [内部] willDisappear 事件的预处理。
-     * 调用公开钩子后从 Plugin 的 actionList 移除。
-     * **不要在子类中覆盖此方法。**
+     * 只调用公开钩子，不从 actionList 移除：动作不可见时倒计时/计时状态仍需继续。
+     * 完整资源释放放在 deleteAction。
      */
     _willDisappear(data: StreamDockEvents.WillDisappear): void {
         try {
@@ -114,12 +114,31 @@ export class Action {
         } catch (error) {
             console.error("willDisappear", this.actionUuid, this.context, error);
         } finally {
-            BasePlugin.instance.actionList.delete(this.context);
-            if (pluginState.currentContext === this.context) {
-                pluginState.currentAction = null;
-                pluginState.currentContext = null;
-            }
+            this._clearCurrent();
         }
+    }
+
+    /** [内部] deleteAction：用户删除 action 时调用，然后从 actionList 移除。 */
+    _deleteAction(data: StreamDockEvents.DeleteAction): void {
+        try {
+            this.deleteAction?.(data);
+        } catch (error) {
+            console.error("deleteAction", this.actionUuid, this.context, error);
+        } finally {
+            this._forget();
+        }
+    }
+
+    private _clearCurrent(): void {
+        if (pluginState.currentContext === this.context) {
+            pluginState.currentAction = null;
+            pluginState.currentContext = null;
+        }
+    }
+
+    private _forget(): void {
+        BasePlugin.instance.actionList.delete(this.context);
+        this._clearCurrent();
     }
 
     /**
@@ -260,7 +279,7 @@ export class Action {
      */
     willAppear?(data: StreamDockEvents.WillAppear): void;
 
-    /** 用户从画布上删除操作时触发 */
+    /** 用户永久删除操作时触发（仅 StreamDock；Craft 不发送） */
     deleteAction?(data: StreamDockEvents.DeleteAction): void;
 
     /** Property Inspector 在 Stream Dock UI 中显示时触发 */

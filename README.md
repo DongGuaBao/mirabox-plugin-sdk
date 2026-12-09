@@ -11,6 +11,8 @@
 
 宿主运行时（StreamDock / MiraBox Craft）由宿主应用自带，无需单独安装。
 
+Windows PowerShell 下如果构建输出中文乱码，先执行 `chcp 65001` 切到 UTF-8。
+
 ## 安装
 
 ```sh
@@ -39,9 +41,24 @@ npm run build
 - `copy-template .` 将模板合并到当前目录，保留 `package.json` 中的包名和已安装的 SDK 版本，不会覆盖 `node_modules`。
 - `npm run build` 构建 StreamDock 版本；`npm run build:craft` 构建 Craft 版本。
 
+`npm run build` 默认会把插件复制到宿主插件目录。只想输出到指定目录（CI、沙箱）时：
+
+```powershell
+$env:MIRABOX_PLUGIN_OUTPUT_DIR = 'D:\tmp\plugin-out'
+npm run build
+```
+
 完整开发流程见 [开发流程](docs/development-process.md)。
 
+不使用 `copy-template`、手动复制 `node_modules/mirabox-plugin-sdk/template` 时：
+
+1. 把 `gitignore` 改名为 `.gitignore`；
+2. 把 `package.json` 的 `name` 改成插件目录名；
+3. 按 [开发流程](docs/development-process.md) 同步 manifest UUID、注册名、PI 文件名和语言 key。
+
 ## 导入入口
+
+包只提供子路径入口。`import "mirabox-plugin-sdk"` 会抛出 `ERR_PACKAGE_PATH_NOT_EXPORTED`（4.0.0 起根入口已移除），请按用途选择：
 
 | 入口 | 用途 |
 | --- | --- |

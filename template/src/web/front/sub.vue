@@ -1,4 +1,5 @@
 <script setup lang="ts">
+    import { computed } from "vue";
     // 仅StreamDock支持子窗口
     import { Property } from "mirabox-plugin-sdk/property";
     import {
@@ -28,6 +29,15 @@
         console.log("test");
     };
     property.mainmessage = "子窗口已启动";
+
+    const templateText = computed({
+        get: () => String(property.settings.template ?? ""),
+        set: value => { property.settings.template = value; },
+    });
+    const mainMessage = computed({
+        get: () => typeof property.mainmessage === "string" ? property.mainmessage : String(property.mainmessage ?? ""),
+        set: value => { property.mainmessage = value; },
+    });
 </script>
 
 <template>
@@ -36,9 +46,9 @@
             <MiHint>{{ i18n["模板文本"] }}</MiHint>
             <MiHint>{{ property.submessage }}</MiHint>
             <!-- 子窗口父窗口数据同步的 -->
-            <MiTextInput v-model="property.settings.template" />
+            <MiTextInput v-model="templateText" />
             <!-- property上任何数据都支持Vue响应式 -->
-            <MiTextInput v-model="property.mainmessage" />
+            <MiTextInput v-model="mainMessage" />
             <MiHint>子窗口获取当前窗口Id:{{ property.currentSubWindowId }}</MiHint>
             <MiButton @click="property.closeSubWindow(property.currentSubWindowId)">关闭任意子窗口,这里只关闭自己</MiButton>
             <MiButton @click="property.sendToPlugin({ test: 'test msg' })">发送Json消息给后端</MiButton>

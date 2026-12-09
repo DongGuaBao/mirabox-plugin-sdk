@@ -54,14 +54,18 @@ com.mirabox.streamdock.templates.sdPlugin/
    mkdir com.example.myplugin.sdPlugin
    cd com.example.myplugin.sdPlugin
    npm init -y
-   npm install https://github.com/DongGuaBao/mirabox-plugin-sdk
+   npm install mirabox-plugin-sdk
    npx mirabox-plugin-sdk copy-template .
    npm install
    ```
 
-   `copy-template .` 会保留包名和已安装的 SDK 版本，跳过 `node_modules` / `build` / `.env`。
-   模板直接依赖 SDK 的 Release tgz，复制后 `npm install` 即可；发新版 SDK 时只需同步模板里的版本号。
-   使用翻译功能时，可从 `.env.example` 创建本地 `.env`
+   `copy-template .` 会保留包名和已安装的 SDK 版本，跳过 `node_modules` / `build` / `.env`，
+   并把模板里的 `gitignore` 恢复成 `.gitignore`。使用翻译功能时，可从 `.env.example` 创建本地 `.env`
+
+   手动复制 `node_modules/mirabox-plugin-sdk/template` 时，还需要自己完成：
+   - 把 `gitignore` 改名为 `.gitignore`；
+   - `npm install mirabox-plugin-sdk@^4.0.0`（或当前发布版本），不要依赖模板自带的宽松版本范围。
+   - `package.json` 的 `name` 会被 npm 规范化为小写；构建使用文件夹名、不依赖它，需要时改成小写包名即可。
 2. 按目标宿主重命名目录：StreamDock 用 `.sdPlugin`，Craft 用 `.mPanelPlugin`；反向域名主体小写，后缀大小写保持准确。
 3. 模板里需要**同步改名**的耦合点（漏改会导致 action 不工作）：
     - `manifest.json`：`Name / Description / Category / Author / URL`、
@@ -70,7 +74,24 @@ com.mirabox.streamdock.templates.sdPlugin/
       → 改成新 UUID 的最后一段
     - `src/web/front/action1.vue` 文件名 → 改成同一个最后一段.vue
     - `src/web/backend/action1.ts` 文件名 → 改成同一个最后一段.ts
-    - 所有 `<lang>.json`：把 action key 改成新 UUID
+    - `src/web/main.ts`：启用 Web 后端时，把注释里的 `./backend/action1.js` 改成你的 action 文件名
+    - `src/share/action1.ts`：改名后同步更新 `src/node`、`src/web/backend`、`color-preview.ts` 等 import
+    - `src/web/front/sub.vue`、`src/share/color-preview.ts`、`src/web/backend/action1.ts` 是模板演示文件，不用的后端/PI 直接删除，避免留下死代码
+    - 所有 `language/*.json`：把 action key 改成新 UUID（源文件在 `language/`，构建后平铺到插件根目录）
+
+    构建时会检查 action UUID 的最后一段是否已在 `src/node` / `src/web/backend` 注册、
+    以及所有 `language/*.json` 是否有对应 key；不一致会打印 `[build] 警告`。
+
+### Step 2b — 从 1 个 action 扩到多个
+
+1. `manifest.json` 的 `Actions` 增加一项，UUID 最后一段不能重复；
+2. `src/node/index.ts` 增加 `plugin.regActionClass("<name>", Class)`；用 Web 后端时在 `src/web/backend/` 同样注册，**并在 `src/web/main.ts` 增加 `import "./backend/<name>.js"`**（不 import 就不会打包、不会注册）；
+3. `src/share/` 增加该 action 的 settings/渲染文件；
+4. `src/web/front/<name>.vue` 增加 PI 文件；`front.vue` 会按 action 名自动路由，无需改它；
+5. 所有 `language/*.json` 增加该 UUID 的 action key；
+6. 删除不再使用的模板演示文件（`action1`、`sub.vue`、`color-preview.ts`、未用的 backend 示例）。
+
+构建会检查每个 action 的注册名和所有语言 key；Web 后端文件未在 `main.ts` 导入时也会警告。
 
 ### Step 3 — 写 manifest.json
 
@@ -88,7 +109,9 @@ PI 要通过 `sendToPlugin` 把目标宽高发给当前 Action，后端按目标
 
 ### Step 4 — 选择后端
 
-默认使用 Node 入口 `plugin/index.js`。使用 Web 后端时，将 manifest 的 `CodePath` 改为 `index.html`，移除 `Nodejs`，在 `src/web/main.ts` 启用已注释的 Web Action 导入和 `Plugin.startPlugin()`，并保留 `Property.startProperty(PropertyPage)`。同一 HTML 根据宿主注册参数启动后端或 PI。StreamDock 运行 `npm run build -- -web`，Craft 运行 `npm run build:craft -- -web`。
+默认使用 Node 入口 `plugin/index.js`。使用 Web 后端时，将 manifest 的 `CodePath` 改为 `index.html`，移除 `Nodejs`，在 `src/web/main.ts` 启用已注释的 Web Action 导入和 `Plugin.startPlugin()`，并保留 `Property.startProperty(PropertyPage)`；每个 `src/web/backend/*.ts` 都要在 `main.ts` 里 import 一次。纯 Web 后端可以删除 `src/node/index.ts`：`npm run typecheck` 会自动跳过 Node 检查，构建也不会生成 `plugin/`。同一 HTML 根据宿主注册参数启动后端或 PI。StreamDock 运行 `npm run build -- -web`，Craft 运行 `npm run build:craft -- -web`。
+
+`Plugin.startPlugin()` 只负责装配；真正的连接由宿主调用全局 `connectElgatoStreamDeckSocket`（Craft 为 `connectMiraBoxSDSocket`）发起。本地自动化验证时需要自己调用该全局函数。
 
 #### Node 后端 `src/node/index.ts`
 
@@ -104,8 +127,7 @@ Control Bar / StreamDock 卡片的尺寸选择、缩放重绘和输入示例见
 不要照搬旧 SDK 的 `_` 前缀钩子或 `this.data[context]`。
 Action 类型分支统一读取 SDK 的 `this.actionType`：`Keypad`、`touchBar`、`Card`、`Knob`；不要读取或缓存 `payload.controller` 自行分类，也不要通过尺寸字段判断类型。SDK 在公开 `willAppear` 前已完成分类。
 
-Craft action 在 `willAppear` 中读取最新 `ActionGeometry` 并重绘，
-在 `willDisappear` 中清理定时器；不要固定成 144×144，也不要依赖按键事件。
+Craft action 在 `willAppear` 中读取最新 `ActionGeometry` 并重绘；`willDisappear` 停止高开销渲染。注意 Craft **不会发送 `deleteAction`，删除 action 也没有任何事件**：Craft 的定时器/音频/监听器应在 `willDisappear` 兜底释放，最终依赖插件进程退出。StreamDock 上 `deleteAction` 才做完整释放。不要固定成 144×144，也不要依赖按键事件。
 StreamDock Node/Web Plugin 只有在业务确实依赖具体硬件型号时，才在 `startPlugin()` 前调用
 `Plugin.enableDeviceModelDiscovery()`；随后在 Action `willAppear` 中读取
 `this.deviceModel` 或 `data.deviceModel`，并始终处理无法识别时的 `undefined`。Web Plugin
@@ -152,17 +174,32 @@ Node 后端固定沿用 TypeScript → ncc，严禁改用 esbuild、Rollup、web
 
 ```bash
 cd <插件文件夹>
-npm ci
+npm install
 npm run build       # 构建 + 自动安装到 StreamDock（默认）
 npm run build:craft # 构建 + 自动安装到 MiraBox Craft
 ```
+
+构建前会执行 `npm run typecheck`（`vue-tsc` 检查 Web/PI，`tsc` 检查 Node），类型错误会直接中断构建。模板要求 Node `^20.19.0 || >=22.12.0`。
+
+构建产物的插件目录名取自当前文件夹名：文件夹以 `.sdPlugin` / `.mPanelPlugin` 结尾时直接沿用（跨宿主构建只替换后缀）；文件夹名不符合时回退到 manifest 中第一个 action UUID 的前缀。
+
+需要把产物输出到沙箱目录、不写宿主插件目录时（CI、批量验证）：
+
+```powershell
+$env:MIRABOX_PLUGIN_OUTPUT_DIR = 'D:\tmp\plugin-out'
+npm run build
+```
+
+设置后构建结果只写入该目录；不设置时仍安装到宿主默认插件目录。
+
+> 用本地 tarball 做沙箱验证时，`copy-template` 会保留 `file:` 依赖路径；这是验证环境特例，正式项目请安装 npm 包名。
 
 `npm run build` 做四件事：
 
 1. Vite 把 `src/web/` 打包成单个 HTML 文件（含 JS/CSS inline）；
 2. tsc 把 `src/node/*.ts` 编译为 JS；
 3. ncc 把编译结果和所有依赖打包成单个 `build/ncc_build/index.js`；
-4. `script/build.cjs` 把整个插件文件夹复制到目标上位机的插件目录。
+4. `script/build.cjs` 把构建产物（`manifest.json`、`index.html`、`plugin/`、语言和图片资源）复制到目标上位机的插件目录。
 
 **同一份源码支持双宿主**：代码层面用 `isCraft` / `isStreamDock` 分支，构建层面
 只差目录后缀与安装路径，由 `script/target.cjs` 解析：

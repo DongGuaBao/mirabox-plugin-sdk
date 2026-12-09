@@ -1,6 +1,6 @@
 {
     "name": "mirabox-plugin-sdk",
-    "version": "3.0.0",
+    "version": "4.0.0",
     "type": "module",
     "description": "SDK for building StreamDock and MiraBox Craft plugins",
     "keywords": [
@@ -21,15 +21,7 @@
         "type": "git",
         "url": "https://github.com/DongGuaBao/mirabox-plugin-sdk"
     },
-    "main": "./dist/index.cjs",
-    "module": "./dist/index.mjs",
-    "types": "./dist/index.d.mts",
     "exports": {
-        ".": {
-            "types": "./dist/index.d.mts",
-            "import": "./dist/index.mjs",
-            "require": "./dist/index.cjs"
-        },
         "./package.json": "./package.json",
         "./node": {
             "types": "./dist/node/index.d.mts",
@@ -60,7 +52,14 @@
     "files": [
         "dist",
         "docs",
-        "template",
+        "template/*.json",
+        "template/*.ts",
+        "template/gitignore",
+        "template/.env.example",
+        "template/language/**",
+        "template/public/**",
+        "template/script/**",
+        "template/src/**",
         "bin",
         "CHANGELOG.md"
     ],
@@ -79,7 +78,7 @@
         "typecheck": "tsc -p tsconfig.json --noEmit --pretty false",
         "test:send-buffer": "node test/send-buffer.mjs",
         "test:log-safety": "node test/log-safety.mjs",
-        "check": "npm run build && npm run test:send-buffer && npm run test:log-safety && node test/text-metrics.mjs && tsc --ignoreConfig --noEmit --strict --skipLibCheck --module nodenext test/public-api.mts && node --test test/host-protocol.mjs test/plugin-lifecycle.mjs",
+        "check": "npm run build && npm run test:send-buffer && npm run test:log-safety && node test/text-metrics.mjs && node test/cli.mjs && tsc --ignoreConfig --noEmit --strict --skipLibCheck --module nodenext test/public-api.mts && node --test test/host-protocol.mjs test/plugin-lifecycle.mjs",
         "test": "npm run check",
         "test:package": "node test/package.mjs",
         "generate:font-widths": "node script/generate-font-widths.cjs",

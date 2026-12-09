@@ -37,6 +37,9 @@
     "Description": "模板插件",
     "CodePath": "plugin/index.js",
     "SDKVersion": 3,
+    "Software": {
+        "MinimumVersion": "3.10.188.226"
+    },
     "Author": "MiraBox",
     "URL": "https://mirabox.net/home",
     "OS": [

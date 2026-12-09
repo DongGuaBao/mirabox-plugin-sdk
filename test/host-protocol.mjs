@@ -13,9 +13,11 @@ test("interleaved Action instances route delayed replies to their own inspector"
     const sent = [];
     plugin.ws = { send: data => sent.push(JSON.parse(data)) };
     let finish;
+    const deleted = [];
     class Sample extends Action {
         load() { return new Promise(resolve => { finish = resolve; }); }
         willDisappear() { throw new Error("plugin hook failed"); }
+        deleteAction(data) { deleted.push(data.context); }
     }
     plugin.regActionClass("sample", Sample);
     const emit = (event, context, payload = {}) => plugin.dispatchAction({
@@ -23,6 +25,10 @@ test("interleaved Action instances route delayed replies to their own inspector"
     });
     emit("willAppear", "A", { settings: {}, controller: "Encoder" });
     assert.equal(plugin.actionList.get("A").actionType, "Knob");
+    const actionA = plugin.actionList.get("A");
+    actionA.setSettings({ value: 3 });
+    assert.equal(actionA.settings.value, 3, "setSettings should update local settings");
+    sent.pop();
     // Craft also uses this path without a propertyInspectorDidAppear event.
     emit("sendToPlugin", "A", { __rpc_call: true, __callId: "old", method: "load" });
     emit("willAppear", "B", { settings: {}, controller: "Knob" });
@@ -39,7 +45,13 @@ test("interleaved Action instances route delayed replies to their own inspector"
     emit("sendToPlugin", "B", { __rpc_call: true, __callId: "typo", method: "missing" });
     assert.match(sent.pop().payload.error, /Unknown RPC method: missing/);
     emit("willDisappear", "A");
+    assert.equal(plugin.actionList.has("A"), true, "willDisappear keeps the instance alive");
+    emit("deleteAction", "A");
+    assert.deepEqual(deleted, ["A"]);
     assert.equal(plugin.actionList.has("A"), false);
+    emit("deleteAction", "B");
+    assert.deepEqual(deleted, ["A", "B"]);
+    assert.equal(plugin.actionList.has("B"), false);
 });
 
 test("StreamDock commands and Craft encoded image and light messages match the wire protocol", async () => {

@@ -35,8 +35,7 @@ if (property.isStreamDock) {
 - `Controllers` 使用 `["SecondaryScreen"]`。
 - Craft 没有实体按键、旋钮输入，不实现 `keyDown`、`keyUp`、`dialDown`、
   `dialUp`、`dialRotate`、`touchTap`。
-- 使用 `willAppear` 初始化并绘制，使用 `didReceiveSettings` 响应 PI 修改和副屏缩放，
-  使用 `willDisappear` 清理定时器和实例资源。
+- 使用 `willAppear` 初始化并绘制，使用 `didReceiveSettings` 响应 PI 修改和副屏缩放。Craft **没有 `deleteAction`，删除 action 不发送任何事件**：用 `willDisappear` 做实例资源兜底清理（定时器、音频、监听器），最终依赖插件进程退出；不要在 Craft 上长期持有不可回收的每实例重资源。
 - 用 `setImage` 输出完整画面，已编码图片使用 `setImageBlob`，RGBA8 像素使用 `setImageRGBA`。屏幕灯光告警使用 `plugin.lightControl`。参数见 sdk-api.md。
 - RPC、PI 子窗口、全局设置等沿用新版 SDK，不再受旧 Craft 模板限制。**但 Craft
   宿主不支持 PI 子窗口**(见下方能力矩阵),仅 StreamDock 可用。
@@ -178,8 +177,9 @@ Craft 使用 `.mPanelPlugin` 和 MiraBox Craft 插件目录，StreamDock 使用 
 `Controllers` 后仍安装到另一个宿主。
 
 模板已内置：`script/target.cjs` 统一解析宿主，`npm run build` 装 StreamDock，
-`npm run build:craft` 装 Craft（`dev` / `dev:craft` 同理）。两个宿主产物内容一致，
-只是后缀与目录不同。详见 `build-and-debug.md` 第四节。发布前从实际目标版本验证目录。
+`npm run build:craft` 装 Craft（`dev` / `dev:craft` 同理）。源码一致，但 manifest 会按宿主转换：
+Craft 的 `SDKVersion` 改为 1、`Controllers` 改为 `SecondaryScreen`、重新展开 `Version`。
+详见 `development-process.md` 的 Step 7。发布前从实际目标版本验证目录。
 
 ## PI 与坐标 / 文件选择
 

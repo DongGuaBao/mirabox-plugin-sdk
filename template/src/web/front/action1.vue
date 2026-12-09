@@ -1,5 +1,5 @@
 <script setup lang="ts">
-    import { Property, useToast, copyText } from "mirabox-plugin-sdk/property";
+    import { Property } from "mirabox-plugin-sdk/property";
     import {
         MiPanel,
         MiSection,
@@ -19,6 +19,8 @@
         MiButtonGroup,
         MiHint,
         MiToastHost,
+        useToast,
+        copyText,
     } from "mirabox-plugin-sdk/ui";
     import type { Action1Settings } from "../../share/action1";
     const i18n = Property.getI18n();

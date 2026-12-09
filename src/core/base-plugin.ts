@@ -302,6 +302,8 @@ export abstract class BasePlugin {
      * @remarks Property Inspector 将自动收到 `didReceiveSettings` 回调
      */
     setSettings(context: string, payload: JsonObject): void {
+        const action = this.actionList.get(context);
+        if (action) action.settings = { ...payload };
         this.ws.send(
             JSON.stringify({
                 event: "setSettings",

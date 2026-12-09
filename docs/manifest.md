@@ -45,6 +45,9 @@
 | `SupportedInMultiActions` | Boolean | 否   | 是否能用于「多动作/操作流」，默认 `true`                                                       |
 | `VisibleInActionsList`    | Boolean | 否   | 是否显示在动作列表，默认 `true`                                                                |
 | `OS`                      | Array   | 否   | 该动作单独限定的平台                                                                           |
+| `state`                   | Number  | 否   | 旧版兼容字段；模板保留 `0`，新动作可省略                                                       |
+
+`$schema` 仅用于编辑器校验，可保留或删除。
 
 ### Controllers 取值
 

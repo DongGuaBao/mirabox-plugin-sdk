@@ -133,7 +133,8 @@ plugin.regActionClass("action1", MyAction);
 | 钩子                                  | 触发时机                                          |
 | ------------------------------------- | ------------------------------------------------- |
 | `willAppear(data)`                    | 按键实例出现在设备上                              |
-| `willDisappear(data)`                 | 按键实例从设备上移除                              |
+| `willDisappear(data)`                 | 不再需要渲染（切换场景/不可见）；停渲染，计时继续   |
+| `deleteAction(data)`                  | 用户永久删除（**仅 StreamDock**；Craft 不发送）    |
 | `keyDown(data)`                       | 用户按下按键                                      |
 | `keyUp(data)`                         | 用户释放按键（"点击"通常用这个）                  |
 | `dialRotate(data)`                    | 旋转旋钮（`data.payload.ticks` 正=顺时针）        |
@@ -146,6 +147,8 @@ plugin.regActionClass("action1", MyAction);
 | `sendToPlugin(data)`                  | PI 发来数据（非 RPC）                             |
 | `propertyInspectorDidAppear(data)`    | 用户打开了 PI 配置页                              |
 | `propertyInspectorDidDisappear(data)` | PI 配置页关闭                                     |
+
+> 生命周期区分：`willDisappear` 只停止高开销渲染，倒计时/计时状态继续，SDK 不会移除实例；`deleteAction` 仅 StreamDock 发送，用于停止计时器、音频、监听器并释放资源。Craft 删除 action 不发送任何事件，只能用 `willDisappear` 做兜底清理，最终依赖插件进程退出。
 
 **重要：** SDK 内部用 `_` 前缀方法（`_willAppear`、`_keyDown` 等）做拦截转发。
 业务代码**直接声明不带 `_` 前缀的同名方法**即可，不要触碰 `_` 前缀方法。
@@ -166,6 +169,8 @@ plugin.regActionClass("action1", MyAction);
 > **推荐在 Action 子类中使用 `this.xxx()`**，更简洁且不易写错 context。
 > 全局设置的回调写在 Plugin 的 `didReceiveGlobalSettings` 或 PI 的 `property.didReceiveGlobalSettings` 上。
 >
+> `setImage(url, { target, state })` 和 `setTitle(title, { state })` 支持指定输出目标与状态；不传 `state` 时作用于当前状态。
+>
 > 插件级 API（`openUrl`、`setGlobalSettings`、`getGlobalSettings`）仍通过 `plugin.xxx()` 调用。
 
 **Action 实例属性：**
@@ -176,10 +181,16 @@ plugin.regActionClass("action1", MyAction);
 | `this.context`  | 当前按键实例的唯一标识符                                    |
 | `this.device`   | 设备标识符                                                  |
 
-### Control Bar / Card
-业务代码统一读取 `this.actionType`：Control Bar 为 `touchBar`，卡片为 `Card`，普通按键为 `Keypad`，旋钮为 `Knob`。不要读取或缓存 `payload.controller` 来分类；SDK 在公开 `willAppear` 前已完成分类。
+> **settings 写入**：`this.setSettings(obj)` / `this.saveSettings()` 会同时更新本地 `this.settings` 并发送给宿主；连续事件里可以直接读回最新值。
+>
+> **setState 与自定义图像**：`setState` 的实际帧序是「空 `setImage` → `setState`」。需要自绘时先 `setState`，再 `setImage`；顺序反过来会被清空。
+>
+> **没有 `setFeedback`**：旋钮/按键反馈使用 `setTitle`、`setState`、`setImage`。
 
-Node 和 Web 后端从 `mirabox-plugin-sdk/node`、`mirabox-plugin-sdk/web` 导入 Action 和 ActionSettings。SDKVersion 3 的绘图尺寸取自事件的 `payload.width` 和 `payload.height`。在尺寸发生变化时重绘。Mira75 的 Card 处理 `touchTap` 的 `tapPos`、`hold`；其他支持触摸的 Card 处理 `touchEvent` 的 `phase`、`position`、`startPosition`、`delta` 和 `touchId`。
+### Control Bar / Card
+业务代码统一读取 `this.actionType`：Control Bar 为 `touchBar`，卡片为 `Card`，普通按键为 `Keypad`，旋钮为 `Knob`。不要读取或缓存 `payload.controller` 来分类；SDK 在公开 `willAppear` 前已完成分类。Craft 上 `actionType` 仍是这些值，宿主差异用 `isCraft` / `isStreamDock` 判断。
+
+Node 和 Web 后端从 `mirabox-plugin-sdk/node`、`mirabox-plugin-sdk/web` 导入 Action 和 ActionSettings。SDKVersion 3 的绘图尺寸取自事件的 `payload.width` 和 `payload.height`。**旋钮事件（`dialRotate` / `dialDown` / `dialUp`）没有 `width` / `height`**，需要在 `willAppear` / `didReceiveSettings` 里缓存尺寸，再在旋钮事件中使用。尺寸发生变化时重绘。Mira75 的 Card 处理 `touchTap` 的 `tapPos`、`hold`；其他支持触摸的 Card 处理 `touchEvent` 的 `phase`、`position`、`startPosition`、`delta` 和 `touchId`。
 
 仅当旧宿主未下发实际尺寸时，才使用旧设备的尺寸约定：Keypad 和普通 Knob 为 144×144，N4 系列 Knob 为 176×112，Control Bar 为 `settings.touchbarWidth × 66`，Card 使用已有的 `settings.touchbarWidth × settings.touchbarHeight`。Card 缺少有效尺寸时等待宿主通知。
 
@@ -206,7 +217,12 @@ import { Plugin, Action } from "mirabox-plugin-sdk/web";
 API 与 Node 端一致（同 `BasePlugin` / `Action` 基类），区别在于：
 
 - 运行在浏览器环境，不能使用 Node API
-- 通过 `Plugin.startPlugin()` 启动
+- `Plugin.startPlugin()` 只完成装配；真正的连接由宿主调用全局
+  `connectElgatoStreamDeckSocket(port, uuid, "registerPlugin", info, action, context)`（Craft 为
+  `connectMiraBoxSDSocket`）发起。本地/自动化验证需要自己调用该全局函数，只调用
+  `startPlugin()` 不会连接、也不会有事件。
+- `window.i18n` 在连接建立后才加载翻译；连接前 Proxy 会原样返回 key。只在
+  `willAppear` 或首个事件之后使用本地化文案，不要用 `if (!window.i18n)` 判断。
 
 ---
 

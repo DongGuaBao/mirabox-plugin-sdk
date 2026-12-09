@@ -14,7 +14,6 @@
 | Craft 能力差异、尺寸与 Node 兼容 | [craft-support.md](craft-support.md) |
 | Craft 坐标与原生文件选择 | [qt-webchannel.md](qt-webchannel.md) |
 | SVG 引用磁盘文件 | [host-file-access.md](host-file-access.md) |
-| 用虚拟宿主验证 | [virtual-host.md](virtual-host.md) |
 | 交付前检查 | [checklist.md](checklist.md) |
 
 ## 协议对照

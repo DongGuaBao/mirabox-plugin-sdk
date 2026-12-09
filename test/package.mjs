@@ -42,6 +42,7 @@ assert.equal(typeof Plugin.startPlugin, "function");
 assert.equal(typeof WebPlugin.startPlugin, "function");
 assert.equal(typeof Property.getReactiveInstance, "function");
 assert.equal(typeof require("mirabox-plugin-sdk/node").Plugin.startPlugin, "function");
+await assert.rejects(import("mirabox-plugin-sdk"), error => error.code === "ERR_PACKAGE_PATH_NOT_EXPORTED");
 await initFontWidths();
 assert.ok(measureSvgText("Hi", { fontSize: 16 }) > 0);
 `);

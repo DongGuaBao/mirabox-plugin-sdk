@@ -10,7 +10,7 @@
 // 而不是覆盖或删除。
 
 import {
-    cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync,
+    appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync,
 } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,22 +20,37 @@ const templateDir = join(packageRoot, "template");
 const argv = process.argv.slice(2);
 const command = argv[0];
 const force = argv.includes("--force");
-const targetArg = argv.slice(1).find(argument => !argument.startsWith("--"));
+const targetArg = argv.slice(1).find(argument => !argument.startsWith("-"));
 
 function usage() {
     console.log(`用法:
   mirabox-plugin-sdk copy-template <目录|.> [--force]
+  mirabox-plugin-sdk --help
+  mirabox-plugin-sdk --version
 
 例子:
   mkdir com.example.myplugin.sdPlugin
   cd com.example.myplugin.sdPlugin
   npm init -y
-  npm install https://github.com/DongGuaBao/mirabox-plugin-sdk
+  npm install mirabox-plugin-sdk
   npx mirabox-plugin-sdk copy-template .
 
---force  目标目录非空时仍然复制（不会删除 node_modules）`);
+目标目录可以是：
+  - 不存在，或空目录；
+  - 只包含 package.json、package-lock.json、node_modules
+    （npm init + npm install 之后的状态）。此时会合并 package.json、保留 node_modules，
+    不需要 --force；
+  - 其它已有内容的目录需要 --force。--force 只覆盖同名文件，不会删除 node_modules。`);
 }
 
+if (argv.includes("--help") || argv.includes("-h") || command === "help") {
+    usage();
+    process.exit(0);
+}
+if (argv.includes("--version") || argv.includes("-v")) {
+    console.log(JSON.parse(readFileSync(join(packageRoot, "package.json"), "utf8")).version);
+    process.exit(0);
+}
 if (command !== "copy-template") {
     usage();
     process.exit(command ? 1 : 0);
@@ -51,7 +66,6 @@ if (!existsSync(templateDir)) {
 }
 
 const target = resolve(targetArg);
-const isCurrentDirectory = target === process.cwd();
 
 if (dirname(target) === target) {
     console.error("目标不能是磁盘根目录: " + target);
@@ -68,12 +82,8 @@ if (existsSync(target)) {
     const entries = readdirSync(target);
     const fresh = entries.every(entry => installArtifacts.has(entry));
     if (entries.length > 0 && !fresh && !force) {
-        console.error("目标目录已存在且非空: " + target + "\n换一个目录，或加 --force 覆盖");
+        console.error("目标目录已存在且非空: " + target + "\n换一个目录，或加 --force 覆盖同名文件");
         process.exit(1);
-    }
-    // 当前目录不能删；--force 也只做文件覆盖。
-    if (entries.length > 0 && force && !isCurrentDirectory && !fresh) {
-        rmSync(target, { recursive: true, force: true });
     }
 }
 mkdirSync(target, { recursive: true });
@@ -92,6 +102,25 @@ cpSync(templateDir, target, {
     },
 });
 
+// npm 打包会排除 .gitignore，模板以 gitignore 名字分发，复制后恢复为 .gitignore。
+const gitignore = join(target, "gitignore");
+if (existsSync(gitignore)) {
+    const dotGitignore = join(target, ".gitignore");
+    if (!existsSync(dotGitignore)) {
+        renameSync(gitignore, dotGitignore);
+    } else {
+        // 目标已有 .gitignore：把模板里缺少的规则补进去，避免覆盖用户规则。
+        const normalized = (text) => text.split(/\r?\n/).map(line => line.trim()).filter(line => line && !line.startsWith("#"));
+        const rules = normalized(readFileSync(dotGitignore, "utf8"));
+        const existing = new Set(rules);
+        const negated = new Set(rules.filter(rule => rule.startsWith("!")).map(rule => rule.slice(1).replace(/\/$/, "")));
+        const missing = normalized(readFileSync(gitignore, "utf8"))
+            .filter(rule => !existing.has(rule) && !negated.has(rule.replace(/\/$/, "")));
+        if (missing.length > 0) appendFileSync(dotGitignore, "\n# MiraBox template\n" + missing.join("\n") + "\n");
+        unlinkSync(gitignore);
+    }
+}
+
 // 合并 package.json：模板提供 scripts/依赖，保留项目自己的身份和已安装的 SDK 版本。
 const templatePackage = JSON.parse(readFileSync(join(templateDir, "package.json"), "utf8"));
 const packagePath = join(target, "package.json");
@@ -102,6 +131,11 @@ const existing = existsSync(packagePath)
 const merged = structuredClone(templatePackage);
 for (const key of ["name", "version", "description", "author", "license", "keywords", "homepage", "repository"]) {
     if (existing[key] !== undefined && existing[key] !== "") merged[key] = existing[key];
+}
+if (!existing.name) {
+    // 没有 npm init 的目录：用目录名作为包名。
+    const derived = target.split(/[\\/]/).at(-1).toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^[-.]+|[-.]+$/g, "");
+    if (derived) merged.name = derived;
 }
 merged.dependencies = { ...templatePackage.dependencies };
 merged.devDependencies = { ...templatePackage.devDependencies };
@@ -131,4 +165,8 @@ console.log(`
   npm run build          # StreamDock
   npm run build:craft    # Craft
 
-记得改 manifest.json 与 src/ 里的 action UUID（注册名 = UUID 最后一段）。`);
+记得同步修改：
+  - manifest.json 的 action UUID（注册名 = UUID 最后一段）
+  - src/ 里的 regActionClass("<name>") / plugin.action["<name>"]
+  - src/web/front/<name>.vue
+  - language/*.json 的 action key`);

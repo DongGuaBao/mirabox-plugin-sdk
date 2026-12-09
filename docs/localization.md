@@ -67,6 +67,18 @@ const text = i18n["刷新失败：{0}"];
 - Node 使用 `Plugin.getI18n()`。
 - 两者都直接写 `i18n["key"]`；key 不存在或语言文件无法读取时返回 key 本身，不抛异常。
 
+## Web 后端中使用
+
+Web 入口没有 `Plugin.getI18n()`，使用 SDK 已注入的 `window.i18n`（与 PI 同源）：
+
+```ts
+const text = window.i18n["刷新失败：{0}"];
+```
+
+`window.i18n` 在连接建立前是 Proxy，缺翻译时返回 key 本身。因此不要用 `if (!window.i18n)` 判断：
+只在 `willAppear` / 首个事件之后使用；如果需要回退，判断取到的值是否仍等于 key（例如
+`const text = i18n["计数"]; if (text === "计数") text = "Count";`）。
+
 如果后端文本最终会显示给用户，也必须本地化；纯日志、协议字段和 settings key 不要翻译。
 
 ## 增量翻译脚本

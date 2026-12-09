@@ -19,8 +19,10 @@ function resolveHost(argv = process.argv) {
 }
 
 /** 由 manifest 推导插件目录名（带宿主对应后缀）。 */
-function resolvePluginName(manifest, host) {
+function resolvePluginName(manifest, host, root) {
     const { suffix } = HOSTS[host];
+    const folder = folderPluginName(root, suffix);
+    if (folder) return folder;
     if (manifest["Actions"] && manifest["Actions"].length > 0) {
         const uuid = manifest["Actions"][0]["UUID"];
         return `${uuid.substring(0, uuid.lastIndexOf("."))}${suffix}`;
@@ -29,6 +31,17 @@ function resolvePluginName(manifest, host) {
         return `${manifest["Name"]}${suffix}`;
     }
     return `com.mirabox.streamdock.${manifest["Name"]}${suffix}`;
+}
+
+/**
+ * 目录名以 .sdPlugin / .mPanelPlugin 结尾时，输出目录沿用目录名
+ * （跨宿主构建时只替换后缀）；否则回退到 manifest 推导。
+ */
+function folderPluginName(root, suffix) {
+    if (!root) return undefined;
+    const base = path.basename(root);
+    const known = [".sdPlugin", ".mPanelPlugin"].find(item => base.toLowerCase().endsWith(item.toLowerCase()));
+    return known ? base.slice(0, -known.length) + suffix : undefined;
 }
 
 /** 上位机 plugins 安装目录下的插件完整路径。 */
@@ -88,17 +101,91 @@ function assertCraftGeometry(manifest) {
  * 同一份源码构建到不同宿主时，运行期差异由 SDK 的 `isCraft` / `isStreamDock` 处理，
  * 构建期差异仅此模块负责。
  */
+/**
+ * 构建/开发前给出改名遗漏的警告：manifest 改了 action UUID，但后端注册名或
+ * 语言 key 没跟着改时，宿主运行期不会正常注册/显示。只警告，不阻断构建。
+ */
+function stripComments(text) {
+    return text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+}
+
+function assertActionNames(manifest, root) {
+    const actions = manifest.Actions || [];
+    if (actions.length === 0) return;
+    const files = [];
+    const walk = (directory) => {
+        if (!fs.existsSync(directory)) return;
+        for (const item of fs.readdirSync(directory, { withFileTypes: true })) {
+            const full = path.join(directory, item.name);
+            if (item.isDirectory()) walk(full);
+            else if (/\.(ts|js)$/.test(item.name)) files.push(full);
+        }
+    };
+    walk(path.join(root, "src", "node"));
+    walk(path.join(root, "src", "web", "backend"));
+    const source = stripComments(files
+        .map((file) => fs.readFileSync(file, "utf8"))
+        .join("\n"));
+    const languageDir = path.join(root, "language");
+    const languages = fs.existsSync(languageDir)
+        ? fs.readdirSync(languageDir).filter((file) => file.endsWith(".json"))
+        : [];
+
+    for (const action of actions) {
+        const name = String(action.UUID || "").split(".").pop();
+        if (!name) continue;
+        if (String(action.UUID).startsWith("com.mirabox.streamdock.templates")) {
+            console.warn(`[build] 提示: action UUID "${action.UUID}" 仍是模板默认值，请改成自己的反向域名（如 com.example.plugin.action1）`);
+        }
+        const registered = [
+            `regActionClass("${name}"`,
+            `regActionClass('${name}'`,
+            `action["${name}"]`,
+            `action['${name}']`,
+        ].some((pattern) => source.includes(pattern));
+        if (!registered) {
+            console.warn(`[build] 警告: ${action.UUID} 的注册名 "${name}" 未在 src/node 或 src/web/backend 中找到（检查 regActionClass("${name}") 或 plugin.action["${name}"]）`);
+        }
+        for (const file of languages) {
+            const contents = fs.readFileSync(path.join(languageDir, file), "utf8");
+            if (!contents.includes(`"${action.UUID}"`)) {
+                console.warn(`[build] 警告: language/${file} 缺少 action key "${action.UUID}"`);
+            }
+        }
+    }
+
+    // Web 后端只有在 main.ts 里被 import 的文件才会注册；忘记加 import 会静默不注册。
+    const mainFile = path.join(root, "src", "web", "main.ts");
+    if (fs.existsSync(mainFile)) {
+        const mainCode = stripComments(fs.readFileSync(mainFile, "utf8"));
+        if (/Plugin\.startPlugin\s*\(\s*\)/.test(mainCode)) {
+            const backendDir = path.join(root, "src", "web", "backend");
+            if (fs.existsSync(backendDir)) {
+                for (const file of fs.readdirSync(backendDir).filter((name) => /\.(ts|js)$/.test(name))) {
+                    const code = stripComments(fs.readFileSync(path.join(backendDir, file), "utf8"));
+                    if (!code.includes("regActionClass(")) continue;
+                    const base = file.replace(/\.(ts|js)$/, "");
+                    if (!mainCode.includes(`./backend/${base}.js`) && !mainCode.includes(`./backend/${base}.ts`)) {
+                        console.warn(`[build] 警告: src/web/backend/${file} 未被 src/web/main.ts 导入，该 action 不会注册`);
+                    }
+                }
+            }
+        }
+    }
+}
+
 function resolveTarget(argv = process.argv, root = path.resolve(__dirname, "../")) {
     const host = resolveHost(argv);
     const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf-8"));
     manifest["Version"] = manifest["Version"].replaceAll("auto", getDateYYMMDD());
+    assertActionNames(manifest, root);
     if (host === "craft") {
         assertCraftGeometry(manifest);
         manifest.SDKVersion = 1;
         for (const action of manifest.Actions) action.Controllers = ["SecondaryScreen"];
     }
-    const pluginName = resolvePluginName(manifest, host);
+    const pluginName = resolvePluginName(manifest, host, root);
     return { host, manifest, pluginName, pluginPath: process.env.MIRABOX_PLUGIN_OUTPUT_DIR ? path.resolve(process.env.MIRABOX_PLUGIN_OUTPUT_DIR, pluginName) : resolvePluginPath(pluginName, host) };
 }
 
-module.exports = { HOSTS, resolveHost, resolvePluginName, resolvePluginPath, getDateYYMMDD, assertCraftGeometry, resolveTarget };
+module.exports = { HOSTS, resolveHost, resolvePluginName, resolvePluginPath, getDateYYMMDD, assertCraftGeometry, assertActionNames, resolveTarget };

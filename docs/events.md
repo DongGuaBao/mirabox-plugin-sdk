@@ -17,7 +17,12 @@ Node/Web 端在 Action 子类中声明同名方法即可接收；PI 端在 Vue �
 | -------------------------- | ---------------------- | ---------------------------------------------------- |
 | `willAppear`               | 动作实例出现在设备上   | `settings`、`coordinates {column,row}`、`controller` |
 | `willDisappear`            | 动作实例从设备上移除   | 同上                                                 |
+| `deleteAction`             | 用户从配置中永久删除该动作（仅 StreamDock；Craft 不发送） | `settings`、`coordinates`；临时移除用 `willDisappear` |
 | `titleParametersDidChange` | 用户改了标题或标题样式 | `title`、`titleParameters`                           |
+
+> `deleteAction` 只有 StreamDock 会发送；Craft 删除 action 时**没有任何事件**。
+> StreamDock：`willDisappear` 只停止高开销渲染，计时继续；`deleteAction` 才释放全部资源。
+> Craft：没有 `deleteAction`，用 `willDisappear` 做实例资源兜底清理，最终依赖插件进程退出。
 
 ### 输入 — 普通按键
 
@@ -39,9 +44,9 @@ Node/Web 端在 Action 子类中声明同名方法即可接收；PI 端在 Vue �
 
 | 事件         | 触发时机         | payload 关键字段                                             |
 | ------------ | ---------------- | ------------------------------------------------------------ |
-| `dialDown`   | 按下旋钮         | `settings`、`controller`                                     |
+| `dialDown`   | 按下旋钮         | `settings`、`controller`（无 `width`/`height`）               |
 | `dialUp`     | 松开旋钮         | 同上                                                         |
-| `dialRotate` | 旋转旋钮         | `ticks`（正=顺时针，负=逆时针）、`pressed`（旋转时是否按住） |
+| `dialRotate` | 旋转旋钮         | `ticks`（正=顺时针，负=逆时针）、`pressed`（旋转时是否按住）；无 `width`/`height` |
 | `touchTap`   | 点触旋钮上方小屏 | `tapPos [x,y]`、`hold`（是否长按）                           |
 
 ### 设置
@@ -51,7 +56,7 @@ Node/Web 端在 Action 子类中声明同名方法即可接收；PI 端在 Vue �
 | `didReceiveSettings`       | 该动作实例的 settings 变化后                       | `settings`、`coordinates` |
 | `didReceiveGlobalSettings` | 全局 settings 变化后 / 主动 `getGlobalSettings` 后 | `settings`                |
 
-SDKVersion 3 使用事件 payload.width / height，按每个实例的最新尺寸重绘。旧版本的 Control Bar 和 Card 可能通过 settings.touchbarWidth / touchbarHeight 下发尺寸。
+SDKVersion 3 的普通按键、Control Bar 和 Card 事件带 `payload.width` / `height`，按每个实例的最新尺寸重绘；**旋钮事件不带尺寸**，需要在 `willAppear` / `didReceiveSettings` 缓存。旧版本的 Control Bar 和 Card 可能通过 settings.touchbarWidth / touchbarHeight 下发尺寸。
 
 ### Property Inspector 相关
 
@@ -75,7 +80,7 @@ SDKVersion 3 使用事件 payload.width / height，按每个实例的最新尺�
 
 ## 二、插件后端发送的事件
 
-模板的 `Plugins` 实例已封装成方法（见 `sdk-api.md`），下面给出底层 JSON。
+模板的 `Plugin` 实例已封装成方法（见 `sdk-api.md`），下面给出底层 JSON。
 
 | 事件                      | 作用                   | JSON                                           |
 | ------------------------- | ---------------------- | ---------------------------------------------- |
@@ -128,7 +133,7 @@ StreamDock 全局设置命令携带 context，Craft 的 `setGlobalSettings` 和 
 `setImage` 的 `image` 接受：
 
 - Base64 dataURL：`data:image/png;base64,...`
-- SVG dataURL：`data:image/svg+xml;charset=utf8,${svg}` （推荐，省去打包图片）
+- SVG dataURL：`data:image/svg+xml;charset=utf8,${encodeURIComponent(svg)}`（推荐，省去打包图片；必须编码，否则 `#`、中文、`%` 会破坏 URL）
 
 优先使用 SDKVersion 3 事件中的实际尺寸。以下是旧版回退：StreamDock 普通按键为 144×144；Knob 默认 144×144，开启设备探查且 `deviceModel?.includes("N4")` 时为 176×112。Control Bar 为 `touchbarWidth × 66`，Card 为 `touchbarWidth × touchbarHeight`。
 Craft 输出尺寸由插件决定，宿主将最后输出图片的实际宽高回填到 `ActionGeometry`。读取该值恢复尺寸；改尺寸通过后端输出目标尺寸图片，不直接 setSettings 修改它。

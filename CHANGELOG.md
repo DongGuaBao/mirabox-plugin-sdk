@@ -1,5 +1,28 @@
 # 更新记录
 
+## 4.0.0 — 2026-12-08
+
+### 破坏性变更
+
+- 移除根入口：`import "mirabox-plugin-sdk"` 不再导出内容，也不再提供 `main` / `module` / `types`。请使用 `/node`、`/web`、`/property`、`/ui`、`/text-metrics`、`/types` 子路径。
+
+### 新增
+
+- Action 支持 `deleteAction` 生命周期（**仅 StreamDock**）：用户永久删除时触发，并在回调后移除实例；`willDisappear` 只表示不再渲染，实例与计时状态继续（倒计时/计时器可在重新出现后继续）。Craft 不会发送 `deleteAction`，删除 action 也没有事件，需用 `willDisappear` 兜底清理。
+- `setSettings()` / `saveSettings()` 会同步更新本地 `this.settings`，连续事件可直接读回最新值。
+- 模板新增 `npm run typecheck`（`vue-tsc` 检查 PI/Web，`tsc` 检查 Node），构建前自动执行。
+- 模板补充 `src/web/env.d.ts`，纯 `tsc` 不再报 `Cannot find module './front.vue'`。
+- 模板 `package.json` 增加 `engines`：Node `^20.19.0 || >=22.12.0`。
+- 纯 Web 后端支持：删除 `src/node/index.ts` 后 typecheck 自动跳过 Node；构建不生成空的 `plugin/`。
+
+### 修复
+
+- PI 组件文件名与 Action UUID 最后一段不一致时，不再白屏：显示错误面板，并在控制台打印期望文件、action 名和可用组件。
+- `copy-template --help` / `--version` 正常退出 0；帮助文本说明“只有 `package.json` / `node_modules` 时不需要 `--force`”。
+- `copy-template --force` 只覆盖同名文件，不再删除目标目录内的其它内容。
+- 文档补充 `MIRABOX_PLUGIN_OUTPUT_DIR`（沙箱构建输出）与 PI 文件名规则。
+- Web 后端文件未在 `src/web/main.ts` 导入时构建警告；纯 Web 构建会清理目标目录残留的 `plugin/`。
+
 ## 3.0.0 — 2026-12-07
 
 ### 破坏性变更

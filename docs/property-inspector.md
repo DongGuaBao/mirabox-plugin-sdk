@@ -33,10 +33,23 @@ Vue 组件，根据 `Property.getCurrentActionName()` 路由到正确的 PI 页�
 
 每个 action 一个 `.vue` 文件，放在 `src/web/front/<action>.vue`。
 
+**`<action>` 必须等于 manifest 中该 action UUID 的最后一段。** 例如 UUID 是
+`com.example.plugin.clock`，PI 文件名必须是 `clock.vue`；写成 `timer.vue` 会找不到，
+模板会显示错误面板并在控制台打印期望路径和可用组件列表：
+
+```
+[PI] 找不到组件 ./front/clock.vue。PI 文件名必须等于 Action UUID 的最后一段。
+当前 Action: clock
+可用组件: timer
+```
+
+改 action UUID 时，同步改这个文件名。
+
 ```vue
 <script setup lang="ts">
     import { Property } from "mirabox-plugin-sdk/property";
-    const i18n = window.i18n;
+    import { MiPanel, MiSection, MiHint, MiTextInput } from "mirabox-plugin-sdk/ui";
+    const i18n = Property.getI18n(); // 推荐；window.i18n 等价
     const property = Property.getReactiveInstance();
 
     // StreamDock WebSocket 建立且当前 action/settings 初始化完成后触发
@@ -53,10 +66,12 @@ Vue 组件，根据 `Property.getCurrentActionName()` 路由到正确的 PI 页�
 </script>
 
 <template>
-    <div>
-        <div>{{ i18n["模板文本"] }}</div>
-        <input v-model="property.settings.myField" />
-    </div>
+    <MiPanel>
+        <MiSection title="示例">
+            <MiHint>{{ i18n["模板文本"] }}</MiHint>
+            <MiTextInput v-model="property.settings.myField" />
+        </MiSection>
+    </MiPanel>
 </template>
 
 <style scoped></style>
@@ -87,15 +102,31 @@ PI 首次收到 `didReceiveSettings` 时触发 `willAppear`，回调参数保留
 自动调用 `setSettings`，因此 **任何 `v-model` 绑定都会自动保存到 Stream Dock**。
 
 ```vue
-<input v-model="property.settings.url" />
+<MiTextInput v-model="property.settings.url" />
 <!-- 自动持久化 -->
-<input v-model="property.settings.volume" />
+<MiTextInput v-model="property.settings.volume" />
 <!-- 自动持久化 -->
 ```
 
+（`Mi*` 组件从 `mirabox-plugin-sdk/ui` 导入。）
+
 `property.globalSettings` 同样是 响应式对象，绑定即自动持久化，跨所有按键共享。
 
-**不需要手动调用 setSettings。**
+**默认不需要手动调用 setSettings。**
+
+### 手动保存（外部 store / 提交时校验）
+
+默认是自动保存。使用 Pinia/Vuex，或需要校验后再提交时，切换到手动模式：
+
+```ts
+property.setSettingsSaveMode("manual");
+
+// 提交时
+property.saveSettings();          // 保存当前 property.settings
+property.saveSettings({ ... });   // 或显式传入快照
+```
+
+注册前的保存请求会按 context 排队（同一 context 只保留最后一份），注册完成后自动补发。
 
 ## 与 Plugin 后端通信
 
@@ -123,7 +154,7 @@ const result2 = await plugin.refreshData({ force: true });
 
 - `window.i18n` 是全局 Proxy，`window.i18n['key']` 访问语言文件中 `Localization` 表的翻译
 - **key 不存在时返回 key 本身**（不会显示 undefined）
-- 语言文件位于 `language/` 目录（如 `en.json`、`zh_CN.json`）
+- 语言文件源位于 `language/` 目录（如 `en.json`、`zh_CN.json`）；构建后由脚本平铺复制到插件根目录
 
 ```json
 {

@@ -8,15 +8,6 @@ export default defineConfig([
         outDir: "dist",
     },
     {
-        entry: ["src/index.ts"],
-        format: ["esm", "cjs"],
-        dts: true,
-        sourcemap: true,
-        minify: false,
-        target: "es2022",
-        outDir: "dist",
-    },
-    {
         entry: ["src/text-metrics.ts"],
         format: ["esm", "cjs"],
         dts: true,

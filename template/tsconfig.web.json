@@ -5,6 +5,8 @@
         "target": "ESNext",
         "module": "ESNext",
         "moduleResolution": "bundler",
+        "skipLibCheck": true,
+        "tsBuildInfoFile": "./build/tsconfig.web.tsbuildinfo",
         "types": ["vite/client", "mirabox-plugin-sdk/types"],
         "lib": ["ESNext", "DOM"]
     }
