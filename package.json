@@ -51,7 +51,10 @@
     },
     "files": [
         "dist",
+        "src/cpp/**",
         "docs",
+        "examples/**",
+        "protocol/*.json",
         "template/*.json",
         "template/*.ts",
         "template/gitignore",
@@ -72,7 +75,8 @@
     "devDependencies": {
         "@types/node": "^26.6.2",
         "tsdown": "^0.23.0",
-        "typescript": "^7.0.2"
+        "typescript": "^7.0.2",
+        "ws": "^8.22.0"
     },
     "scripts": {
         "typecheck": "tsc -p tsconfig.json --noEmit --pretty false",
@@ -81,16 +85,26 @@
         "check": "npm run build && npm run test:send-buffer && npm run test:log-safety && node test/text-metrics.mjs && node test/cli.mjs && tsc --ignoreConfig --noEmit --strict --skipLibCheck --module nodenext test/public-api.mts && node --test test/host-protocol.mjs test/plugin-lifecycle.mjs",
         "test": "npm run check",
         "test:package": "node test/package.mjs",
+        "test:cpp": "node --test test/cpp.mjs test/cpp-render.mjs",
         "generate:font-widths": "node script/generate-font-widths.cjs",
         "build": "npm run typecheck && tsdown",
         "prepublishOnly": "npm run check && npm run test:package",
         "prepare": "npm run build",
-        "install:template": "npm --prefix template install",
+        "install:template": "npm run build && cd template && npm install --no-save --package-lock=false --install-links --ignore-scripts --prefer-offline --no-audit --no-fund ..",
         "dev": "npm --prefix template run dev",
         "dev:craft": "npm --prefix template run dev:craft",
         "build:template": "npm --prefix template run build",
         "build:template:craft": "npm --prefix template run build:craft",
+        "build:template:cpp": "npm --prefix template run build:cpp",
+        "build:template:cpp:craft": "npm --prefix template run build:cpp:craft",
         "package:sdk": "npm pack",
-        "sync-docs": "node scripts/sync-docs.mjs"
+        "sync-docs": "node scripts/sync-docs.mjs",
+        "generate:protocol": "node scripts/protocol.mjs --write",
+        "check:protocol": "node scripts/protocol.mjs --check && node --test test/protocol.mjs",
+        "check:api": "node scripts/protocol.mjs --api",
+        "check:skills": "node scripts/sync-docs.mjs --check && node test/skills.mjs",
+        "check:examples": "node test/examples.mjs",
+        "check:host": "node test/virtual-host.mjs",
+        "check:release": "npm run check && npm run check:protocol && npm run check:api && npm run check:skills && npm run check:examples && npm run test:cpp && npm run test:package"
     }
 }

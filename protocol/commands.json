@@ -1,0 +1,23 @@
+[
+  {"name":"setSettings","hosts":["streamdock","craft"],"transport":"json","bindings":{"node":"Action.setSettings","web":"Action.setSettings","cpp":"Action::setSettings","pi":"Property.saveSettings"},"description":"保存当前实例设置"},
+  {"name":"getSettings","hosts":["streamdock"],"transport":"json","bindings":{"node":"Plugin.getSettings","web":"Plugin.getSettings","cpp":"Action::getSettings","pi":"Property.getSettings"},"description":"请求实例设置，响应为 didReceiveSettings"},
+  {"name":"setGlobalSettings","hosts":["streamdock","craft"],"transport":"json","bindings":{"node":"Plugin.setGlobalSettings","web":"Plugin.setGlobalSettings","cpp":"Plugin::setGlobalSettings","pi":"Property.setGlobalSettings"},"description":"保存全局设置，Craft 省略 context"},
+  {"name":"getGlobalSettings","hosts":["streamdock","craft"],"transport":"json","bindings":{"node":"Plugin.getGlobalSettings","web":"Plugin.getGlobalSettings","cpp":"Plugin::getGlobalSettings","pi":"Property.getGlobalSettings"},"description":"请求全局设置，Craft 省略 context"},
+  {"name":"sendToPropertyInspector","hosts":["streamdock","craft"],"transport":"json","bindings":{"node":"Action.sendToPropertyInspector","web":"Action.sendToPropertyInspector","cpp":"Action::sendToPropertyInspector"},"description":"回复当前实例的 PI，包含 action 和 context"},
+  {"name":"sendToPlugin","hosts":["streamdock","craft"],"transport":"json","bindings":{"pi":"Property.sendToPlugin"},"description":"PI 向后端发消息"},
+  {"name":"openUrl","hosts":["streamdock","craft"],"transport":"json","bindings":{"node":"Plugin.openUrl","web":"Plugin.openUrl","cpp":"Plugin::openUrl","pi":"Property.openUrl"},"description":"打开网址"},
+  {"name":"logMessage","hosts":["streamdock"],"transport":"json","bindings":{"node":"Plugin.logMessage","web":"Plugin.logMessage","cpp":"Plugin::logMessage","pi":"Property.logMessage"},"description":"写入调试日志"},
+  {"name":"setImage","hosts":["streamdock","craft"],"transport":"json","bindings":{"node":"Action.setImage","web":"Action.setImage","cpp":"Action::setImage"},"description":"发送完整图片的 data URL"},
+  {"name":"setImageBlob","wire":"setImage","hosts":["craft"],"transport":"binary","bindings":{"node":"Action.setImageBlob","web":"Action.setImageBlob","cpp":"Action::setImageBlob"},"description":"编码图片，JSON 头包含 MIME 类型"},
+  {"name":"setImageRGBA","hosts":["craft"],"transport":"binary","bindings":{"node":"Action.setImageRGBA","web":"Action.setImageRGBA","cpp":"Action::setImageRGBA"},"description":"紧密排列的 RGBA8，长度为宽 × 高 × 4"},
+  {"name":"lightControl","hosts":["craft"],"transport":"json","bindings":{"node":"Plugin.lightControl","web":"Plugin.lightControl","cpp":"Plugin::lightControl"},"description":"全屏告警，active 为 false 时关闭"},
+  {"name":"setTitle","hosts":["streamdock"],"transport":"json","bindings":{"node":"Action.setTitle","web":"Action.setTitle","cpp":"Action::setTitle"},"description":"更新标题"},
+  {"name":"setState","hosts":["streamdock"],"transport":"json","bindings":{"node":"Action.setState","web":"Action.setState","cpp":"Action::setState"},"description":"切换多状态按键"},
+  {"name":"showAlert","hosts":["streamdock"],"transport":"json","bindings":{"node":"Action.showAlert","web":"Action.showAlert","cpp":"Action::showAlert"},"description":"显示警告图标"},
+  {"name":"showOk","hosts":["streamdock"],"transport":"json","bindings":{"node":"Action.showOk","web":"Action.showOk","cpp":"Action::showOk"},"description":"显示确认图标"},
+  {"name":"switchToProfile","hosts":["streamdock"],"transport":"json","bindings":{"node":"Plugin.switchToProfile","web":"Plugin.switchToProfile","cpp":"Plugin::switchToProfile"},"description":"切换配置，页码从 1 开始"},
+  {"name":"triggerKey","hosts":["streamdock"],"transport":"json","bindings":{"node":"Action.triggerKey","web":"Action.triggerKey","cpp":"Action::triggerKey"},"description":"发送超级热键"},
+  {"name":"setBackground","hosts":["streamdock"],"transport":"json","bindings":{"node":"Plugin.setBackground","web":"Plugin.setBackground","cpp":"Plugin::setBackground"},"description":"设置设备背景"},
+  {"name":"stopBackground","hosts":["streamdock"],"transport":"json","bindings":{"node":"Plugin.sendStopBackground","web":"Plugin.sendStopBackground","cpp":"Plugin::sendStopBackground"},"description":"停止设备背景"},
+  {"name":"registrationScreenSaverEvent","hosts":["streamdock"],"transport":"json","bindings":{"node":"Action.registrationScreenSaverEvent","web":"Action.registrationScreenSaverEvent","cpp":"Action::registrationScreenSaverEvent"},"description":"注册屏保事件"}
+]

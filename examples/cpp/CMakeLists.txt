@@ -1,0 +1,13 @@
+cmake_minimum_required(VERSION 3.20)
+project(MiraBoxExamples LANGUAGES CXX)
+
+if(MSVC)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+    add_compile_options(/utf-8 /W4 /permissive- /EHsc)
+elseif(APPLE)
+    enable_language(OBJCXX)
+    add_compile_options(-Wall -Wextra)
+endif()
+add_subdirectory(../../src/cpp sdk)
+add_executable(example_plugin main.cpp)
+target_link_libraries(example_plugin PRIVATE mirabox)

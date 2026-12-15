@@ -179,7 +179,7 @@ Craft 使用 `.mPanelPlugin` 和 MiraBox Craft 插件目录，StreamDock 使用 
 模板已内置：`script/target.cjs` 统一解析宿主，`npm run build` 装 StreamDock，
 `npm run build:craft` 装 Craft（`dev` / `dev:craft` 同理）。源码一致，但 manifest 会按宿主转换：
 Craft 的 `SDKVersion` 改为 1、`Controllers` 改为 `SecondaryScreen`、重新展开 `Version`。
-详见 `development-process.md` 的 Step 7。发布前从实际目标版本验证目录。
+详见[构建与安装](guides/workflows/build.md)。发布前从实际目标版本验证目录。
 
 ## PI 与坐标 / 文件选择
 

@@ -1,5 +1,7 @@
 # 事件参考
 
+本页说明常用消息的字段和用法。[协议与接口矩阵](protocol-matrix.md)列出已登记的事件、别名、命令及各端绑定。C++ 的回调声明见[公开头文件](../src/cpp/mirabox.hpp)。
+
 普通事件使用 JSON；Craft 的 setImageBlob 和 setImageRGBA 使用带 JSON 头部的二进制帧。两个方向：**收到的事件**（软件 → 插件/PI）和
 **发送的事件**（插件/PI → 软件）。
 
@@ -63,7 +65,7 @@ SDKVersion 3 的普通按键、Control Bar 和 Card 事件带 `payload.width` / 
 | 事件                            | 触发时机                        | payload     |
 | ------------------------------- | ------------------------------- | ----------- |
 | `propertyInspectorDidAppear`    | 用户打开了某动作的配置页        | —           |
-| `propertyInspectorDidDisappear` | 配置页关闭                      | —           |
+| `propertyInspectorDidDisappear` | 配置页关闭 | 也接受 `propertyInspectorDisappear`，使用相同的关闭钩子 |
 | `sendToPlugin`                  | PI 调用 `sendToPlugin` 发来数据 | 自定义 JSON |
 
 ### 设备 / 系统
@@ -75,6 +77,10 @@ SDKVersion 3 的普通按键、Control Bar 和 Card 事件带 `payload.width` / 
 | `applicationDidLaunch`    | 被监听的应用启动 | `payload.application`         |
 | `applicationDidTerminate` | 被监听的应用退出 | `payload.application`         |
 | `systemDidWakeUp`         | 电脑唤醒         | —                             |
+| `keyDownCord` / `keyUpCord` | 按键区域按下或松开 | `coordinates`、`size` |
+| `lockScreen` / `unLockScreen` | 锁屏或解锁 | — |
+| `unRegistrationScreenSaver` | 取消屏保注册 | 也接受 `unRegistrationScreenSaverEvent`，使用同名带 Event 后缀的 Action 钩子 |
+| `stopBackground` | 停止背景动画 | 按设备和实例清理动画资源 |
 
 ---
 
@@ -93,6 +99,9 @@ SDKVersion 3 的普通按键、Control Bar 和 Card 事件带 `payload.width` / 
 | `getSettings`             | 请求该动作实例的数据   | `{event,context}`                              |
 | `switchToProfile` | StreamDock 切换配置 | `plugin.switchToProfile(device, profile?, page?)` |
 | `triggerKey` | StreamDock 超级热键 | `action.triggerKey(keyList)` |
+| `setBackground` | 设置设备背景 | `{event,device,payload:{image,clearIcon}}` |
+| `stopBackground` | 停止设备背景 | `{event,device,payload:{clearIcon:true}}` |
+| `registrationScreenSaverEvent` | 订阅屏保事件 | `{event,context,device}` |
 | `setImageBlob` | Craft 已编码图片 | `await action.setImageBlob(blobOrBytes, mime?)`，二进制帧头的 event 为 setImage |
 | `setImageRGBA` | Craft 原始 RGBA8 图像 | `action.setImageRGBA(bytes, width, height)` |
 | `lightControl` | Craft 全屏告警 | `plugin.lightControl({ active: false })` 关闭告警 |

@@ -2,11 +2,14 @@
     "name": "mirabox-plugin-template-base",
     "type": "module",
     "scripts": {
+        "inspect": "node ./script/inspect-project.mjs",
         "dev": "node ./script/dev.cjs",
         "dev:craft": "node ./script/dev.cjs -craft",
         "typecheck": "node ./script/typecheck.cjs",
-        "build": "npm run typecheck && node ./script/build.cjs",
-        "build:craft": "npm run typecheck && node ./script/build.cjs -craft",
+        "build": "node ./script/build.cjs",
+        "build:craft": "node ./script/build.cjs -craft",
+        "build:cpp": "node ./script/build.cjs -cpp",
+        "build:cpp:craft": "node ./script/build.cjs -cpp -craft",
         "translate": "node ./script/translate.cjs",
         "translate:check": "node ./script/translate.cjs --dry-run"
     },
@@ -14,7 +17,7 @@
         "node": "^20.19.0 || >=22.12.0"
     },
     "dependencies": {
-        "mirabox-plugin-sdk": "^4.0.0",
+        "mirabox-plugin-sdk": "github:DongGuaBao/mirabox-plugin-sdk",
         "terser": "^5.51.2",
         "vue": "^3.5.45"
     },

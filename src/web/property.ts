@@ -79,6 +79,8 @@ interface PropertyInterface {
     isStreamDock: boolean;
     /** 调用插件方法（透传 instance.callPlugin） */
     callPlugin: (method: string, ...args: any[]) => Promise<any>;
+    /** Register one backend-callable PI method. Returns an unregister function. */
+    exposeRpc: (method: string, handler: (...args: any[]) => unknown) => () => void;
     getSettings: () => void;
     logMessage: (message: string) => void;
     /** 获取全局配置 */
@@ -129,6 +131,7 @@ export class Property {
     private stopSettingsWatch?: () => void;
     private updatingGlobalSettings = false;
     private _rpc = new RpcChannel((payload) => this.sendToPlugin(payload));
+    private readonly rpcMethods: Record<string, (...args: any[]) => unknown> = Object.create(null);
     static _instance: Property;
     static hasInit: boolean;
     /** 是否阻止 settings watch 触发保存（用于防止循环更新） */
@@ -336,6 +339,7 @@ export class Property {
                 isStreamDock: property.isStreamDock,
                 currentSubWindowId: "main",
                 callPlugin: (method: string, ...args: any[]) => property.callPlugin(method, ...args),
+                exposeRpc: property.exposeRpc.bind(property),
                 getSettings: () => property.getSettings(),
                 setSettingsSaveMode: (mode: SettingsSaveMode) => property.setSettingsSaveMode(mode),
                 saveSettings: (settings?: JsonObject) => property.saveSettings(settings),
@@ -378,7 +382,7 @@ export class Property {
         this.ws = socket;
         this.registered = false;
         if (previous) {
-            this._rpc.rejectPending(new Error("PI connection replaced"));
+            this._rpc.disconnect(new Error("PI connection replaced"));
             if (previous.readyState < WebSocket.CLOSING) previous.close();
         }
         socket.onopen = () => {
@@ -395,7 +399,7 @@ export class Property {
         socket.addEventListener("close", () => {
             if (this.ws !== socket) return;
             this.registered = false;
-            this._rpc.rejectPending(new Error("PI connection closed"));
+            this._rpc.disconnect(new Error("PI connection closed"));
         }, { once: true });
         this.regEvent = window.argv[2];
         this.uuid = window.argv[1];
@@ -731,10 +735,21 @@ export class Property {
     /** [内部] 处理 sendToPropertyInspector 事件，检查 RPC 消息 */
     sendToPropertyInspectorEvent(data: any) {
         const payload = data.payload;
-        if (this._rpc.handleIncoming(payload, this)) return;
+        if (this._rpc.handleIncoming(payload, this.rpcMethods)) return;
         this.reactiveProperty.sendToPropertyInspector(data);
         this.sendToPropertyInspector?.(data);
         this.dispatchToSubWindows("sendToPropertyInspector", data);
+    }
+
+    /** 仅向后端公开显式注册的方法。卸载时清理自己的注册。 */
+    exposeRpc(method: string, handler: (...args: any[]) => unknown): () => void {
+        if (!method || method in Object.prototype || typeof handler !== "function") {
+            throw new TypeError("Invalid PI RPC registration");
+        }
+        this.rpcMethods[method] = handler;
+        return () => {
+            if (this.rpcMethods[method] === handler) delete this.rpcMethods[method];
+        };
     }
 
     /**

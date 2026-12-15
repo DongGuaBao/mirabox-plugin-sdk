@@ -1,25 +1,15 @@
 const path = require("path");
-const fs = require("fs");
-const { execSync } = require("child_process");
+const { execFileSync } = require("child_process");
+const { resolveBackend } = require("./target.cjs");
 
-const ROOT = path.resolve(__dirname, "../");
-const bin = (name) => {
-    const file = path.join(ROOT, "node_modules", ".bin", name + (process.platform === "win32" ? ".cmd" : ""));
-    return fs.existsSync(file) ? `"${file}"` : name;
-};
-
-// PI/Web 始终检查。
-execSync(`${bin("vue-tsc")} --noEmit -p tsconfig.web.json`, { cwd: ROOT, stdio: "inherit" });
-
-// 纯 Web 后端项目没有 src/node 源码，跳过 Node 检查，避免 TS18003。
-const hasSources = (directory) => {
-    if (!fs.existsSync(directory)) return false;
-    return fs.readdirSync(directory, { withFileTypes: true }).some((item) => {
-        const full = path.join(directory, item.name);
-        if (item.isDirectory()) return hasSources(full);
-        return /\.(ts|js)$/.test(item.name);
+const ROOT = path.resolve(__dirname, "..");
+function checkTypes(backend) {
+    const run = (file, config) => execFileSync(process.execPath, [require.resolve(file), "--noEmit", "-p", config], {
+        cwd: ROOT, stdio: "inherit",
     });
-};
-if (hasSources(path.join(ROOT, "src", "node"))) {
-    execSync(`${bin("tsc")} -p tsconfig.ncc.json --noEmit`, { cwd: ROOT, stdio: "inherit" });
+    run("vue-tsc/bin/vue-tsc.js", backend === "web" ? "tsconfig.web.json" : "tsconfig.pi.json");
+    if (backend === "node") run("typescript/bin/tsc", "tsconfig.ncc.json");
 }
+
+if (require.main === module) checkTypes(resolveBackend(require("../manifest.json"), process.argv).backend);
+module.exports = { checkTypes };

@@ -373,7 +373,7 @@ declare global {
         type PropertyInspectorDidAppear = EventAction<"propertyInspectorDidAppear">;
 
         /** Property Inspector 销毁时触发 */
-        type PropertyInspectorDidDisappear = EventAction<"propertyInspectorDidDisappear">;
+        type PropertyInspectorDidDisappear = EventAction<"propertyInspectorDidDisappear" | "propertyInspectorDisappear">;
 
         /** Property Inspector 向 Plugin 发送数据 */
         type SendToPlugin = EventActionWithPayload<"sendToPlugin", JsonObject>;
@@ -449,7 +449,7 @@ declare global {
         // ============ 屏幕保护相关事件 ============
 
         /** 取消注册屏幕保护事件 */
-        type UnRegistrationScreenSaver = EventAction<"unRegistrationScreenSaver">;
+        type UnRegistrationScreenSaver = EventAction<"unRegistrationScreenSaver" | "unRegistrationScreenSaverEvent">;
 
         /** 停止背景动画 */
         type StopBackground = EventAction<"stopBackground"> & {
@@ -562,9 +562,14 @@ declare global {
         >;
 
         type TriggerKey = CommandActionWithPayload<"triggerKey", { keyList: TriggerKeyEvent[] }>;
+        type SetBackground = CommandPluginWithPayload<"setBackground", { image: string; clearIcon: boolean }> & { device: string };
+        type StopBackground = CommandPluginWithPayload<"stopBackground", { clearIcon: true }> & { device: string };
+        type RegistrationScreenSaverEvent = CommandAction<"registrationScreenSaverEvent"> & { device: string };
         type SwitchToProfile = CommandActionWithPayload<"switchToProfile", { profile?: string; page?: number }> & { device: string };
         /** Craft 二进制像素帧的 JSON 头部。 */
         type SetImageRGBA = CommandActionWithPayload<"setImageRGBA", { target: 0; width: number; height: number }>;
+        /** Craft 编码图片二进制帧的 JSON 头部。 */
+        type SetImageBlob = CommandActionWithPayload<"setImage", { type: string }>;
         type LightControl = CommandPluginWithPayload<"lightControl", LightControlOptions>;
 
         /** 向 Property Inspector 发送数据 */

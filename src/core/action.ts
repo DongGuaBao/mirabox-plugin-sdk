@@ -2,7 +2,7 @@ import "../types";
 import type { ActionSettings, DisplayOptions, TriggerKeyEvent } from "../types";
 import { BasePlugin } from "./base-plugin";
 import { pluginState } from "./state";
-import { RpcChannel } from "./rpc";
+import { RpcChannel, type RpcProxy } from "./rpc";
 import { getKeypadCoordinates, type KeypadCoordinates } from "./keypad";
 
 export type ActionType = "touchBar" | "Card" | "Knob" | "Keypad";
@@ -31,6 +31,19 @@ export class Action {
     static actions: Record<string, string> = {};
 
     private _rpc = new RpcChannel((payload) => this.sendToPropertyInspector(payload));
+
+    callPropertyInspector(method: string, ...args: any[]): Promise<any> {
+        return this._rpc.call(method, ...args);
+    }
+
+    getPropertyInspectorProxy<T = Record<string, (...args: any[]) => any>>(timeout = RpcChannel.DEFAULT_CALL_TIMEOUT): RpcProxy<T> {
+        return this._rpc.createProxy(timeout);
+    }
+
+    /** @internal */
+    _cancelRpc(reason: Error): void {
+        this._rpc.disconnect(reason);
+    }
 
     private actionUuid: string | null = null;
     actionType: ActionType = "Keypad";
@@ -61,6 +74,9 @@ export class Action {
      * **不要在子类中覆盖此方法。**
      */
     _propertyInspectorDidDisappear?(data: StreamDockEvents.PropertyInspectorDidDisappear) {
+        // Closing just the PI cancels outbound calls. Inbound requests still
+        // belong to this action until it is hidden, removed or reactivated.
+        this._rpc.rejectPending(new Error("Property inspector closed"));
         if (pluginState.currentContext === data.context) {
             pluginState.currentAction = null;
             pluginState.currentContext = null;
@@ -74,6 +90,7 @@ export class Action {
      * **不要在子类中覆盖此方法。**
      */
     _willAppear(data: StreamDockEvents.WillAppear): void {
+        this._cancelRpc(new Error("Action reappeared"));
         this.settings = data.payload.settings ?? {};
         this.actionUuid = data.action ?? this.actionUuid;
         const controller = data.payload.controller?.toLowerCase();
@@ -109,6 +126,7 @@ export class Action {
      * 完整资源释放放在 deleteAction。
      */
     _willDisappear(data: StreamDockEvents.WillDisappear): void {
+        this._cancelRpc(new Error("Action hidden"));
         try {
             this.willDisappear?.(data);
         } catch (error) {
@@ -120,6 +138,7 @@ export class Action {
 
     /** [内部] deleteAction：用户删除 action 时调用，然后从 actionList 移除。 */
     _deleteAction(data: StreamDockEvents.DeleteAction): void {
+        this._cancelRpc(new Error("Action removed"));
         try {
             this.deleteAction?.(data);
         } catch (error) {

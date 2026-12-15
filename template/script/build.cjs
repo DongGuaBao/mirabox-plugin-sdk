@@ -1,121 +1,117 @@
 const path = require("path");
 const fs = require("fs");
-const { execSync } = require("child_process");
-const { resolveTarget, HOSTS } = require("./target.cjs");
-const ROOT = path.resolve(__dirname, "../");
+const { execFileSync } = require("child_process");
+const { resolveTarget, cppTarget } = require("./target.cjs");
+const { checkTypes } = require("./typecheck.cjs");
+const ROOT = path.resolve(__dirname, "..");
+const BUILD = path.join(ROOT, "build");
+const run = (command, args, options = {}) =>
+    execFileSync(command, args, { cwd: ROOT, stdio: "inherit", ...options });
 
-/** 直接 `node script/build.cjs` 时 PATH 里没有 npm 注入的 .bin，这里显式解析。 */
-const bin = (name) => {
-    const executable = path.join(ROOT, "node_modules", ".bin", name + (process.platform === "win32" ? ".cmd" : ""));
-    return fs.existsSync(executable) ? `"${executable}"` : name;
-};
+function buildCpp(stage, entry) {
+    const build = path.join(BUILD, "cpp");
+    run("cmake", ["-S", "src/cpp", "-B", build, ...cppTarget().cmakeArgs]);
+    run("cmake", ["--build", build, "--config", "Release", "--parallel"]);
+    run("cmake", ["--install", build, "--config", "Release", "--prefix", stage]);
+    const binary = path.join(stage, cppTarget().CodePath);
+    fs.mkdirSync(path.dirname(entry), { recursive: true });
+    if (binary !== entry) fs.renameSync(binary, entry);
+    if (process.platform === "darwin") fs.chmodSync(entry, 0o755);
+}
 
-// 构建目标：默认 StreamDock，传 -craft 构建 Craft。
-const { host, manifest, pluginName: PluginName, pluginPath: PluginPath } = resolveTarget(process.argv, ROOT);
-console.log(`开始执行自动化构建... 目标宿主: ${host}（${HOSTS[host].suffix}）`);
-
-// 构建目标开关：-web / -node / -native。宿主开关（-craft 等）不参与这里的判断，
-// 否则 `build -craft` 会被误判为「只构建指定目标」而什么都不构建。
-const TARGET_FLAGS = ["-web", "-node", "-native"];
-const hasTargetFlag = process.argv.some((ele) => TARGET_FLAGS.includes(ele));
-let buildWeb = false;
-let buildNode = false;
-let buildNative = false;
-if (!hasTargetFlag) {
-    buildWeb = true;
-    buildNode = true;
-    buildNative = false;
-}
-if (process.argv.some((ele) => ele == "-web")) {
-    buildWeb = true;
-}
-if (process.argv.some((ele) => ele == "-node")) {
-    buildNode = true;
-}
-if (process.argv.some((ele) => ele == "-native")) {
-    buildNative = true;
-}
-try {
-    fs.rmSync(path.resolve(__dirname, "../build"), { recursive: true });
-} catch {}
-
-const SRC_FILE = path.join(ROOT, "./src/node/index.ts");
-if (!fs.existsSync(SRC_FILE)) {
-    buildNode = false;
-}
-if (!fs.existsSync(path.join(__dirname, "../src/native"))) {
-    buildNative = false;
-}
-if (buildWeb) execSync(`${bin("vite")} build`, { stdio: "inherit" });
-if (buildNode) {
-    execSync(`${bin("tsc")} -p "${path.join(ROOT, "./tsconfig.ncc.json")}"`, { stdio: "inherit" });
-    execSync(`${bin("ncc")} build --no-cache -m "${path.join(ROOT, "./build/tsc_build/node/index.js")}" -o "${path.join(ROOT, "./build/ncc_build")}"`, { stdio: "inherit" });
-}
-if (buildNative) {
-    let nativeModules = [];
-    const items = fs.readdirSync(path.join(__dirname, "../src/native"), {
-        withFileTypes: true,
-    });
-    items.forEach((item) => {
-        if (item.isDirectory() && item.name !== "shared") {
-            nativeModules.push(item.name);
-        }
-    });
-    for (const module of nativeModules) {
-        try {
-            execSync(`${bin("node-gyp")} configure build`, {
-                cwd: path.join(__dirname, "../src/native", module),
-                stdio: "inherit",
-            });
-            console.log(`✓ ${module} built successfully`);
-        } catch (error) {
-            throw new Error(`Failed to build ${module}`, { cause: error });
-        }
+function buildNode(entry, dev) {
+    const dir = path.dirname(entry);
+    fs.mkdirSync(dir, { recursive: true });
+    const tsc = require.resolve("typescript/bin/tsc");
+    const compiled = path.join(BUILD, "tsc_build/node/index.js");
+    if (dev) {
+        const launcher = `import { spawnSync, execFileSync } from "node:child_process";
+const cwd = ${JSON.stringify(ROOT)};
+execFileSync("node", [${JSON.stringify(tsc)}, "-p", "tsconfig.ncc.json"], { cwd, stdio: "inherit" });
+const child = spawnSync("node", [${JSON.stringify(compiled)}, ...process.argv.slice(2), "-dev"], { cwd, stdio: "inherit", windowsHide: true });
+process.exit(child.status ?? 1);`;
+        fs.writeFileSync(entry, launcher);
+        fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ type: "module" }));
+        return;
     }
+    const ncc = path.join(BUILD, "ncc_build");
+    fs.rmSync(ncc, { recursive: true, force: true });
+    run(process.execPath, [tsc, "-p", "tsconfig.ncc.json"]);
+    run(process.execPath, [require.resolve("@vercel/ncc/dist/ncc/cli.js"), "build", "--no-cache", "-m", compiled, "-o", ncc]);
+    fs.cpSync(ncc, dir, { recursive: true });
+    const index = path.join(dir, "index.js");
+    if (index !== entry) fs.renameSync(index, entry);
 }
 
-try {
-    fs.mkdirSync(PluginPath, { recursive: true });
-    if (buildNode) {
-        fs.mkdirSync(path.join(PluginPath, "plugin"), { recursive: true });
-    } else {
-        // 纯 Web 构建：清掉目标目录里可能残留的 Node 产物。
-        fs.rmSync(path.join(PluginPath, "plugin"), { recursive: true, force: true });
-    }
-} catch {}
-
-try {
-    fs.writeFileSync(path.join(PluginPath, "manifest.json"), JSON.stringify(manifest, null, 2), { encoding: "utf-8" });
-
-    if (buildWeb) fs.cpSync(path.resolve(__dirname, "../build/vite_build"), PluginPath, { recursive: true });
-    if (buildNode) fs.cpSync(path.resolve(__dirname, "../build/ncc_build"), path.join(PluginPath, "plugin"), { recursive: true });
-    if (fs.existsSync(path.join(__dirname, "../src/native"))) {
-        let nativeModules = [];
-        let sourcePath = path.join(__dirname, "../src/native");
-        let targetPath = path.join(PluginPath, "plugin");
-        const items = fs.readdirSync(sourcePath, { withFileTypes: true });
-        items.forEach((item) => {
-            if (item.isDirectory()) {
-                nativeModules.push(item.name);
-            }
+function copyNative(entry, compile) {
+    const native = path.join(ROOT, "src/native");
+    if (!fs.existsSync(native)) return;
+    for (const item of fs.readdirSync(native, { withFileTypes: true })) {
+        if (!item.isDirectory() || item.name === "shared") continue;
+        const cwd = path.join(native, item.name);
+        if (compile) run("node-gyp", ["configure", "build"], { cwd, shell: process.platform === "win32" });
+        fs.cpSync(path.join(cwd, "build/Release"), path.join(path.dirname(entry), "build/Release"), {
+            recursive: true, filter: file => file.endsWith(".node") || file.endsWith("Release"),
         });
-        for (const module of nativeModules) {
-            if (module == "shared") continue;
-            console.log(path.join(sourcePath, module, "build/Release"));
-            console.log(path.join(targetPath, "build/Release"));
-            fs.cpSync(path.join(sourcePath, module, "build/Release"), path.join(targetPath, "build/Release"), {
-                recursive: true,
-                filter: (src) => {
-                    return src.endsWith(".node") || src.endsWith("Release");
-                },
-            });
+    }
+}
+
+// Remove only unmodified files from our previous build. Keep runtime data and
+// manually added files even when the backend changes.
+function removeObsolete(previous, stage, installed) {
+    if (!fs.existsSync(previous) || !fs.existsSync(installed)) return;
+    for (const item of fs.readdirSync(previous, { withFileTypes: true })) {
+        const before = path.join(previous, item.name);
+        const next = path.join(stage, item.name);
+        const dest = path.join(installed, item.name);
+        const stat = fs.lstatSync(dest, { throwIfNoEntry: false });
+        if (item.isDirectory() && stat?.isDirectory()) {
+            removeObsolete(before, next, dest);
+            if (!fs.existsSync(next) && !fs.readdirSync(dest).length) fs.rmdirSync(dest);
+        } else if (item.isFile() && stat?.isFile() && !fs.existsSync(next) &&
+            stat.size === fs.statSync(before).size && fs.readFileSync(before).equals(fs.readFileSync(dest))) {
+            fs.unlinkSync(dest);
         }
     }
-    const tempPath = path.resolve(__dirname, "../language");
-    if (fs.existsSync(tempPath)) fs.cpSync(tempPath, PluginPath, { recursive: true });
-    console.log(`插件 "${PluginName}" 已成功复制到 "${PluginPath}"`);
-    console.log("构建成功-------------");
-} catch (err) {
-    console.error(`复制出错 "${PluginName}":`, err);
-    process.exitCode = 1;
 }
+
+function build({ dev = false } = {}) {
+    const { host, backend, buildNative, manifest, pluginName, pluginPath } = resolveTarget(process.argv, ROOT);
+    console.log(`[build] ${host} / ${backend} → ${manifest.CodePath}`);
+    if (backend === "node" && !fs.existsSync(path.join(ROOT, "src/node/index.ts"))) {
+        throw new Error("CodePath 选择了 Node.js，但缺少 src/node/index.ts");
+    }
+    checkTypes(backend);
+    const vite = path.join(path.dirname(require.resolve("vite/package.json")), "bin/vite.js");
+    run(process.execPath, [vite, "build"], { env: { ...process.env, MIRABOX_BUILD_BACKEND: backend } });
+
+    const stage = path.join(BUILD, "stage", host);
+    const previous = path.join(BUILD, "packages", pluginName);
+    const entry = path.join(stage, manifest.CodePath);
+    fs.rmSync(stage, { recursive: true, force: true });
+    fs.cpSync(path.join(BUILD, "vite_build"), stage, { recursive: true });
+    if (backend === "cpp") buildCpp(stage, entry);
+    if (backend === "node") {
+        buildNode(entry, dev);
+        copyNative(entry, buildNative);
+    }
+    if (backend === "web" && !fs.existsSync(entry)) {
+        fs.mkdirSync(path.dirname(entry), { recursive: true });
+        fs.copyFileSync(path.join(stage, "index.html"), entry);
+    }
+    const languages = path.join(ROOT, "language");
+    if (fs.existsSync(languages)) fs.cpSync(languages, stage, { recursive: true });
+    if (!fs.statSync(entry).isFile() || !fs.statSync(entry).size) throw new Error("入口文件无效: " + manifest.CodePath);
+    fs.writeFileSync(path.join(stage, "manifest.json"), JSON.stringify(manifest, null, 2));
+    fs.mkdirSync(path.dirname(previous), { recursive: true });
+    if (path.resolve(pluginPath) !== previous) {
+        fs.cpSync(stage, pluginPath, { recursive: true });
+        removeObsolete(previous, stage, pluginPath);
+    }
+    fs.rmSync(previous, { recursive: true, force: true });
+    fs.renameSync(stage, previous);
+    console.log(`[build] 已打包 ${previous}\n[build] 已安装 ${pluginPath}`);
+}
+
+if (require.main === module) build();
+module.exports = { build };

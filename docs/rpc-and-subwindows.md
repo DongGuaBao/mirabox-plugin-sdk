@@ -3,6 +3,38 @@
 本页以新版 `src/web/front/action1.vue`、`src/web/front/sub.vue` 和
 `src/node/index.ts` 为准。涉及 RPC 或子窗口时读取本页。
 
+<a id="reverse-rpc"></a>
+
+## 双向 RPC
+
+后端只可调用 PI 显式注册的函数。组件卸载时注销。普通设置、宿主 API 和挂在响应式对象上的其他函数不会自动公开。
+
+```ts
+const pi = Property.getReactiveInstance();
+const unregister = pi.exposeRpc("readColor", () => pi.settings.color ?? "#36a5e1");
+onUnmounted(unregister);
+```
+
+Node 和 Web Action 可以在 PI 就绪后调用 `await this.callPropertyInspector("readColor")`，或用 `this.getPropertyInspectorProxy<{readColor(): string}>(2000).readColor()` 指定超时。注册函数可以直接返回 JSON 值，也可以返回 Promise。
+
+C++ 使用回调等待结果。以下代码把 PI 的 `readInspectorColor` 请求转发到 PI 上的 `readColor`，完整例子见模板 `src/cpp/main.cpp`。普通方法继续使用 `onRpc`。
+
+```cpp
+void onRpcAsync(const std::string& method, const mirabox::Json& args,
+                mirabox::RpcCallback reply) override {
+    if (method == "readInspectorColor") {
+        callPropertyInspector("readColor", mirabox::Json::array(),
+                              std::move(reply), std::chrono::seconds(2));
+        return;
+    }
+    Action::onRpcAsync(method, args, std::move(reply));
+}
+```
+
+- `callPropertyInspector` 在宿主线程发起，默认等待 10 秒。C++ 的 `RpcResult` 通过 `value` 或 `error` 返回。发送参数无效、队列已满等同步错误会抛异常。每个 Action 最多有 1024 个在途请求。
+- 异步处理来自 PI 的请求时，可以按值保存 `reply`，稍后在工作线程调用 `reply(mirabox::RpcResult::success(value))` 或 `reply(mirabox::RpcResult::failure(message))`。先复制业务参数，避免捕获临时引用或 Action 指针。只接受一次回复，不要在事件线程同步等待。
+- 请求按 context 和调用 ID 匹配。超时、PI 关闭、Action 隐藏或移除、连接断开都会结束相应的等待，重复和过期回复会被忽略。超时不会撤回已经发送的请求。
+
 ## RPC：PI 调用当前 Action 后端方法
 
 把可调用方法定义为当前 Node/Web `Action` 类的公开方法。SDK 会把 RPC 路由到当前

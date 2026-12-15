@@ -23,10 +23,30 @@ try {
         cwd: root, encoding: "utf8",
     });
     const [archive] = JSON.parse(output);
+    for (const file of ["src/cpp/CMakeLists.txt", "src/cpp/mirabox.hpp", "src/cpp/mirabox.cpp",
+        "src/cpp/render.cpp", "src/cpp/commands.cpp", "src/cpp/send_queue.hpp",
+        "src/cpp/transport.cpp", "src/cpp/transport.hpp",
+        "src/cpp/transport_mac.mm", "src/cpp/rpc.cpp", "src/cpp/frame_buffer.hpp",
+        "src/cpp/third_party/nlohmann/json.hpp", "src/cpp/third_party/nlohmann/LICENSE.txt",
+        "template/src/cpp/main.cpp", "template/src/cpp/CMakeLists.txt", "template/script/inspect-project.mjs",
+        "template/script/backend.cjs", "docs/protocol-matrix.md", "docs/guides/workflows/create.md",
+        "docs/guides/backends/cpp.md", "protocol/events.json", "protocol/commands.json", "protocol/capabilities.json",
+        "examples/cpp/main.cpp", "examples/cpp/external-buffer.hpp", "examples/node/disk.ts",
+        "examples/property-inspector/disk.ts", "examples/web/canvas.ts"]) {
+        assert.ok(archive.files.some(entry => entry.path === file), "Missing file in package: " + file);
+    }
     const tarball = join(temporary, archive.filename);
     execFileSync(process.execPath, [npm, "install", "--prefix", consumer, "--ignore-scripts", "--prefer-offline",
         "--no-audit", "--no-fund", "--no-package-lock", tarball], { cwd: consumer, stdio: "inherit" });
 
+    const cli = join(consumer, "node_modules/mirabox-plugin-sdk/bin/cli.mjs");
+    execFileSync(process.execPath, [cli, "copy-template", "."], { cwd: consumer });
+    const installed = JSON.parse(execFileSync(process.execPath, [cli, "inspect", ".", "--platform", "win32", "--cpp"], {
+        cwd: consumer, encoding: "utf8",
+    }));
+    assert.equal(installed.sdk.version, archive.version);
+    assert.equal(installed.entries.sdkHeader, "node_modules/mirabox-plugin-sdk/src/cpp/mirabox.hpp");
+    assert.equal(installed.codePath, "plugin/plugin.exe");
     // A file in the consumer resolves its own installed package, independently of the SDK checkout.
     const smoke = join(consumer, "imports.mjs");
     writeFileSync(smoke, `

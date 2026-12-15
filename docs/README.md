@@ -1,29 +1,28 @@
-# 文档索引
+# MiraBox 插件开发文档
 
-## 开发指南
+从[创建项目](guides/workflows/create.md)开始。已有项目可执行 `npx --no-install mirabox-plugin-sdk inspect .`，确认本机 SDK 版本、宿主和后端，再查对应的实现。
 
-| 场景 | 文档 |
+## SDK 参考
+
+| 需要确认的内容 | 参考 |
 | --- | --- |
-| 第一次写插件、命名、构建、安装 | [development-process.md](development-process.md) |
-| 后端 API、Action 类型、控件尺寸 | [sdk-api.md](sdk-api.md) |
-| manifest 与 Controller 配置 | [manifest.md](manifest.md) |
-| 生命周期与输入事件 | [events.md](events.md) |
-| 属性检查器表单、响应式 settings、保存模式 | [property-inspector.md](property-inspector.md) |
-| 多语言 | [localization.md](localization.md) |
-| 后端与 PI 的 RPC、PI 子窗口 | [rpc-and-subwindows.md](rpc-and-subwindows.md) |
-| Craft 能力差异、尺寸与 Node 兼容 | [craft-support.md](craft-support.md) |
-| Craft 坐标与原生文件选择 | [qt-webchannel.md](qt-webchannel.md) |
-| SVG 引用磁盘文件 | [host-file-access.md](host-file-access.md) |
-| 交付前检查 | [checklist.md](checklist.md) |
+| 宿主事件、命令、能力与各后端的对应关系 | [协议与 API 矩阵](protocol-matrix.md) |
+| manifest 字段与控件 | [manifest](manifest.md) |
+| 事件 payload 和二进制格式 | [事件](events.md) · [宿主协议](host-protocol.md) |
+| TypeScript 接口 | [API 参考](sdk-api.md) |
+| C++ 接口与帧所有权 | [公开头文件](../src/cpp/mirabox.hpp) · [FrameBuffer](../src/cpp/frame_buffer.hpp) · [使用指南](guides/backends/cpp.md) |
+| PI 通信、兼容性和运行时 | [RPC 用法](rpc-and-subwindows.md) · [Craft 兼容细节](craft-support.md) |
+| 可靠性 | [发送队列与背压](send-buffer.md) · [日志与磁盘保护](log-safety.md) |
 
-## 协议对照
+## 任务指南
 
-| 文档 | 内容 |
-| --- | --- |
-| [host-protocol.md](host-protocol.md) | StreamDock / Craft 宿主协议差异 |
-| [send-buffer.md](send-buffer.md) | 有界发送队列与背压 |
-| [log-safety.md](log-safety.md) | 日志安全与磁盘保护 |
+- [全部指南](guides/README.md)按通用规则、宿主、后端、功能和工作流程分类。
+- [创建插件](guides/workflows/create.md) · [构建安装](guides/workflows/build.md) · [排障](guides/workflows/debugging.md) · [虚拟宿主](guides/workflows/virtual-host.md) · [交付检查](guides/workflows/checklist.md)
+- [Node.js](guides/backends/node.md) · [Web](guides/backends/web.md) · [C++](guides/backends/cpp.md) · [PI](guides/features/property-inspector.md)
+- [统一模板](../template/)提供完整插件工程。[专项示例](../examples/README.md)演示双向 RPC、Canvas、外部内存和连续出图。
 
-## 示例
+## 维护约定
 
-完整、可构建、可安装到宿主的示例是 [`template`](../template)。文档中提到的“模板”均指该目录。
+SDK 维护接口、协议、模板和示例。`protocol/*.json` 是矩阵的清单来源，`npm run generate:protocol` 生成矩阵。`npm run check:api` 检查清单与实现中的绑定，实际行为由回环测试和宿主联调确认。
+
+`guides/` 的内容来自独立 Skill 仓库的 `references/`。在含子模块的 SDK 仓库中运行 `npm run sync-docs`，同时把项目检测脚本从模板同步到 Skill。修改协议文件或 API 参考时直接编辑 SDK 源文件。

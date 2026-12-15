@@ -1,0 +1,7 @@
+{
+    "extends": "./tsconfig.web.json",
+    "exclude": ["src/web/backend.ts", "src/web/backend"],
+    "compilerOptions": {
+        "tsBuildInfoFile": "./build/tsconfig.pi.tsbuildinfo"
+    }
+}

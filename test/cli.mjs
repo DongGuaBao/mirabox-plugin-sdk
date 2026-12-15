@@ -36,7 +36,98 @@ try {
     const merged = JSON.parse(readFileSync(join(fresh, "package.json"), "utf8"));
     assert.equal(merged.name, "com.example.test.sdplugin");
     assert.equal(typeof merged.scripts?.build, "string");
+    assert.match(merged.scripts["build:cpp"], /build\.cjs -cpp$/);
+    assert.match(merged.scripts["build:cpp:craft"], /build\.cjs -cpp -craft$/);
+    assert.ok(existsSync(join(fresh, "src/cpp/main.cpp")));
+    assert.ok(existsSync(join(fresh, "src/cpp/CMakeLists.txt")));
+    const { resolveTarget, cppTarget, resolveBackend } = await import("../template/script/target.cjs");
+    for (const file of ["src/web/backend.ts", "tsconfig.pi.json", "script/typecheck.cjs"]) {
+        assert.ok(existsSync(join(fresh, file)), file);
+    }
+    for (const [entry, backend] of [["plugin/index.js", "node"], ["custom.JS", "node"],
+        ["index.html", "web"], ["custom.HTML", "web"], ["bin/tool.EXE", "cpp"]]) {
+        assert.equal(resolveBackend({ CodePath: entry }, ["-craft"], "win32").backend, backend);
+    }
+    const split = { CodePath: "index.html", CodePathWin: "bin\\tool.exe", CodePathMac: "bin/tool" };
+    assert.equal(resolveBackend(split, [], "win32").codePath, "bin/tool.exe");
+    assert.equal(resolveBackend(split, [], "darwin").backend, "cpp");
+    assert.equal(resolveBackend({ CodePath: "Ui.HTML" }, [], "win32").codePath, "Ui.html");
+    assert.equal(resolveBackend({ CodePath: "Bin/Runner.Exe" }, [], "win32").codePath, "Bin/Runner.exe");
+    assert.equal(resolveBackend({ CodePath: "bin/engine.exe" }, [], "darwin").codePath, "bin/engine");
+    assert.equal(resolveBackend({ CodePath: "plugin/plugin" }, [], "win32").codePath, "plugin/plugin.exe");
+    assert.equal(resolveBackend(split, ["-web"], "win32").codePath, "index.html");
+    assert.equal(resolveBackend(split, ["-node"], "darwin").codePath, "plugin/index.js");
+    assert.throws(() => resolveBackend(split, ["-cpp", "-web"]), /-cpp/);
+    assert.throws(() => resolveBackend({ CodePath: "index.html" }, ["-native"]), /native/);
+    for (const entry of [undefined, "", "unknown.ts", "/absolute.js", "..\\outside.js", "D:/other.html"]) {
+        assert.throws(() => resolveBackend({ CodePath: entry }), /CodePath/);
+    }
+    assert.deepEqual(cppTarget("win32"), {
+        CodePath: "plugin/plugin.exe",
+        OS: [{ Platform: "windows", MinimumVersion: "10" }],
+        cmakeArgs: ["-A", "x64"],
+    });
+    const mac = cppTarget("darwin");
+    assert.equal(mac.CodePath, "plugin/plugin");
+    assert.deepEqual(mac.OS, [{ Platform: "mac", MinimumVersion: "11.0" }]);
+    assert.ok(mac.cmakeArgs.includes("-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"));
+    assert.ok(mac.cmakeArgs.includes("-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0"));
+    assert.throws(() => cppTarget("linux"), /C\+\+/);
+    if (["win32", "darwin"].includes(process.platform)) {
+        assert.equal(resolveTarget([], fresh).manifest.CodePath, "plugin/index.js");
+        for (const craft of [false, true]) {
+            const { manifest, pluginName } = resolveTarget(craft ? ["-cpp", "-craft"] : ["-cpp"], fresh);
+            assert.equal(manifest.CodePath, cppTarget().CodePath);
+            assert.ok(!("Nodejs" in manifest));
+            assert.deepEqual(manifest.OS, cppTarget().OS);
+            assert.equal(manifest.SDKVersion, craft ? 1 : 3);
+            if (craft) assert.deepEqual(manifest.Actions[0].Controllers, ["SecondaryScreen"]);
+            assert.ok(pluginName.endsWith(craft ? ".mPanelPlugin" : ".sdPlugin"));
+        }
+        assert.throws(() => resolveTarget(["-cpp", "-native"], fresh), /-cpp/);
+        const file = join(fresh, "manifest.json");
+        const source = JSON.parse(readFileSync(file, "utf8"));
+        for (const [CodePath, backend] of [["index.html", "web"], ["plugin/plugin.exe", "cpp"]]) {
+            const raw = JSON.stringify({ ...source, CodePath });
+            writeFileSync(file, raw);
+            const target = resolveTarget(["-craft"], fresh);
+            assert.equal(target.backend, backend);
+            assert.equal(target.manifest.CodePath, backend === "web" ? CodePath : cppTarget().CodePath);
+            assert.ok(!("Nodejs" in target.manifest));
+            assert.equal(readFileSync(file, "utf8"), raw);
+        }
+        writeFileSync(file, JSON.stringify(source));
+    }
     assert.ok(merged.dependencies["mirabox-plugin-sdk"]);
+    assert.equal(merged.dependencies["mirabox-plugin-sdk"], "github:DongGuaBao/mirabox-plugin-sdk");
+    const inspect = (...args) => run(["inspect", fresh, ...args], temporary);
+    const options = ["--craft", "--cpp", "--platform", "darwin"];
+    const selected = inspect(...options);
+    assert.equal(selected.status, 0, selected.stderr);
+    const project = JSON.parse(selected.stdout);
+    assert.equal(project.host, "craft");
+    assert.equal(project.hostSource, "argument");
+    assert.equal(project.backend, "cpp");
+    assert.equal(project.codePath, "plugin/plugin");
+    assert.equal(project.entries.backend, "src/cpp/main.cpp");
+    assert.equal(project.sdk.installed, false);
+    assert.equal(project.propertyInspector, "vue");
+    assert.equal(project.actions[0].name, "action1");
+    assert.equal(JSON.parse(inspect().stdout).host, "streamdock");
+    for (const flags of [["--craft", "--streamdock"], ["--platform", "other"], ["--typo"]]) {
+        assert.notEqual(inspect(...flags).status, 0);
+    }
+    const manifestPath = join(fresh, "manifest.json");
+    const sample = JSON.parse(readFileSync(manifestPath, "utf8"));
+    sample.CodePathMac = "app/index.html";
+    sample.Actions[0].Settings.privateValue = "do-not-print";
+    writeFileSync(manifestPath, JSON.stringify(sample));
+    writeFileSync(join(fresh, "script/target.cjs"), 'throw Error("inspection must not load project code")');
+    const web = inspect("--platform=darwin");
+    assert.equal(JSON.parse(web.stdout).backend, "web");
+    assert.doesNotMatch(web.stdout, /do-not-print/);
+    const local = spawnSync(process.execPath, ["script/inspect-project.mjs", ".", ...options], { cwd: fresh, encoding: "utf8" });
+    assert.deepEqual(JSON.parse(local.stdout), project);
 
     // 已有 .gitignore 时追加模板规则，不覆盖用户规则；尊重已有取反规则。
     const withIgnore = join(temporary, "with-ignore");
@@ -52,6 +143,12 @@ try {
     assert.ok(!existsSync(join(withIgnore, "gitignore")));
     const derived = JSON.parse(readFileSync(join(withIgnore, "package.json"), "utf8"));
     assert.equal(derived.name, "with-ignore");
+    assert.equal(JSON.parse(run(["inspect", withIgnore]).stdout).host, null);
+    derived.dependencies["mirabox-plugin-sdk"] = "github:example/sdk#2026.12";
+    writeFileSync(join(withIgnore, "package.json"), JSON.stringify(derived));
+    assert.equal(run(["copy-template", ".", "--force"], withIgnore).status, 0);
+    assert.equal(JSON.parse(readFileSync(join(withIgnore, "package.json"), "utf8")).dependencies["mirabox-plugin-sdk"],
+        "github:example/sdk#2026.12");
 
     // 已有其它内容的目录：默认拒绝。
     const busy = join(temporary, "busy");

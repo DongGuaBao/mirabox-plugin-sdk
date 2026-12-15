@@ -36,6 +36,10 @@ function checkProxyTypes() {
 }
 
 const openUrl: StreamDockCommands.OpenURL = { event: "openUrl", payload: { url: "https://mirabox.net" } };
+const background: StreamDockCommands.SetBackground = { event: "setBackground", device: "a", payload: { image: "demo", clearIcon: false } };
+const stop: StreamDockCommands.StopBackground = { event: "stopBackground", device: "a", payload: { clearIcon: true } };
+const saver: StreamDockCommands.RegistrationScreenSaverEvent = { event: "registrationScreenSaverEvent", device: "a", context: "b" };
+const blobHeader: StreamDockCommands.SetImageBlob = { event: "setImage", context: "a", payload: { type: "image/png" } };
 const singleStateKey: StreamDockEvents.KeyDown["payload"] = {
     settings: {}, coordinates: { row: 0, column: 0 }, isInMultiAction: false,
 };

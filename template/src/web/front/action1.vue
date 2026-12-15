@@ -1,4 +1,5 @@
 <script setup lang="ts">
+    import { onUnmounted } from "vue";
     import { Property } from "mirabox-plugin-sdk/property";
     import {
         MiPanel,
@@ -26,6 +27,10 @@
     const i18n = Property.getI18n();
 
     const property = Property.getReactiveInstance<Action1Settings>();
+    // The C++ sample can query this PI through readInspectorColor.
+    if (typeof property.exposeRpc === "function") {
+        onUnmounted(property.exposeRpc("readColor", () => property.settings.color ?? "#36a5e1"));
+    }
     const toast = useToast();
     property.willAppear = function (data: StreamDockEvents.DidReceiveSettings) {
         // websocket 建立且初始化完成触发事件，在这里做依赖 settings / RPC 的初始化
@@ -44,7 +49,7 @@
     property.test = () => console.log("test");
     property.mainmessage = "子窗口未启动";
 
-    // rpc 调用后端函数（仅 nodejs 与 web 后端支持），并获取返回值
+    // 通过 RPC 查询当前 Action 的颜色
     async function rpcTest() {
         const plugin = property.getPluginProxy<{ getColor(): string }>(1000);
         try {

@@ -127,8 +127,10 @@ export class Plugin extends BasePlugin {
         this.uuid = window.argv[1];
         this.ws = protectWebSocket(new WebSocket("ws://127.0.0.1:" + window.argv[0]));
         this.ws.onopen = () => this.ws.send(JSON.stringify({ event: window.argv[2], uuid: window.argv[1] }));
-        this.ws.onclose = () => this.onExit();
-        this.ws.onerror = () => this.onExit();
+        this.ws.onclose = this.ws.onerror = () => {
+            this.cancelInspectorCalls();
+            this.onExit();
+        };
         this.ws.onmessage = this.onmessage.bind(this);
     }
 

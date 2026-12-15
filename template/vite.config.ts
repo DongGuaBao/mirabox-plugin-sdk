@@ -10,5 +10,18 @@ export default defineConfig({
         // sourcemap: "inline",
         // minify: false,
     },
-    plugins: [vue(), viteSingleFile()],
+    plugins: [
+        vue(),
+        {
+            name: "mirabox-web-backend",
+            transformIndexHtml: {
+                order: "pre",
+                handler(html) {
+                    if (process.env.MIRABOX_BUILD_BACKEND !== "web") return html;
+                    return [{ tag: "script", attrs: { type: "module", src: "./backend.ts" }, injectTo: "body" }];
+                },
+            },
+        },
+        viteSingleFile(),
+    ],
 });

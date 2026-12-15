@@ -8,6 +8,51 @@ function hostInfo(version) {
     return { application: { version, language: "en" } };
 }
 
+test("Node/Web action channel calls only registered PI methods and cancels pending calls", async () => {
+    globalThis.window = { opener: null };
+    const instance = Property.getInstance();
+    const pi = Property.getReactiveInstance();
+    const action = new Action();
+    action.sendToPropertyInspector = payload => instance.sendToPropertyInspectorEvent({ payload });
+    const original = instance.sendToPlugin;
+    instance.sendToPlugin = payload => action._sendToPlugin({ payload });
+    const unregister = pi.exposeRpc("sum", async (a, b) => a + b);
+    try {
+        assert.equal(await action.callPropertyInspector("sum", 19, 23), 42);
+        assert.equal(await action.getPropertyInspectorProxy(1000).sum(4, 5), 9);
+        await assert.rejects(action.callPropertyInspector("openUrl"), /Unknown RPC method/);
+        unregister();
+        await assert.rejects(action.callPropertyInspector("sum"), /Unknown RPC method/);
+        action.sendToPropertyInspector = () => {};
+        await assert.rejects(action.getPropertyInspectorProxy(5).slow(), /timed out/);
+        const call = action.callPropertyInspector("pending");
+        action._propertyInspectorDidDisappear({ context: "A" });
+        await assert.rejects(call, /closed/);
+    } finally {
+        unregister();
+        instance.sendToPlugin = original;
+    }
+});
+
+test("Node/Web route alternate host event names through the same Action hooks", () => {
+    for (const Backend of [Plugin, WebPlugin]) {
+        const plugin = Backend.getInstance();
+        const seen = [];
+        const action = new Action();
+        action.propertyInspectorDidDisappear = e => seen.push(e.event);
+        action.unRegistrationScreenSaverEvent = e => seen.push(e.event);
+        plugin.actionList.set("aliases", action);
+        try {
+            const events = ["unRegistrationScreenSaver", "unRegistrationScreenSaverEvent",
+                "propertyInspectorDisappear", "propertyInspectorDidDisappear"];
+            for (const event of events) plugin.dispatchAction({ context: "aliases", event });
+            assert.deepEqual(seen, events);
+        } finally {
+            plugin.actionList.delete("aliases");
+        }
+    }
+});
+
 test("interleaved Action instances route delayed replies to their own inspector", async () => {
     const plugin = Plugin.getInstance();
     const sent = [];
@@ -44,8 +89,17 @@ test("interleaved Action instances route delayed replies to their own inspector"
     assert.equal(sent.pop().context, "B");
     emit("sendToPlugin", "B", { __rpc_call: true, __callId: "typo", method: "missing" });
     assert.match(sent.pop().payload.error, /Unknown RPC method: missing/);
+    emit("sendToPlugin", "A", { __rpc_call: true, __callId: "stale", method: "load" });
     emit("willDisappear", "A");
     assert.equal(plugin.actionList.has("A"), true, "willDisappear keeps the instance alive");
+    emit("willAppear", "A", { settings: {} });
+    finish("obsolete");
+    await Promise.resolve();
+    assert.equal(sent.length, 0, "a reused context received a stale RPC result");
+    emit("sendToPlugin", "A", { __rpc_call: true, __callId: "current", method: "load" });
+    finish("fresh");
+    await Promise.resolve();
+    assert.equal(sent.pop().payload.result, "fresh");
     emit("deleteAction", "A");
     assert.deepEqual(deleted, ["A"]);
     assert.equal(plugin.actionList.has("A"), false);

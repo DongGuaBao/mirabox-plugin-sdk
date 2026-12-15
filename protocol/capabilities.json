@@ -1,0 +1,18 @@
+[
+  {"name":"registerPlugin","hosts":["streamdock","craft"],"bindings":{"node":"Plugin.startPlugin","web":"Plugin.startPlugin","cpp":"Plugin::run"},"description":"注册后端，实际注册事件名由宿主启动参数决定"},
+  {"name":"registerPropertyInspector","hosts":["streamdock","craft"],"bindings":{"pi":"Property.startProperty"},"description":"注册配置页，事件名由宿主传入"},
+  {"name":"piReady","hosts":["streamdock","craft"],"bindings":{"pi":"Property.willAppear"},"description":"首次 didReceiveSettings 触发的本地钩子"},
+  {"name":"callPlugin","hosts":["streamdock","craft"],"bindings":{"pi":"Property.callPlugin","cpp":"Action::onRpc"},"description":"PI 调用后端，Node 和 Web 在 Action 上实现同名业务方法"},
+  {"name":"asyncReply","hosts":["streamdock","craft"],"bindings":{"cpp":"Action::onRpcAsync"},"description":"C++ 通过一次性回调异步回复，Node 和 Web 可返回 Promise"},
+  {"name":"callPropertyInspector","hosts":["streamdock","craft"],"bindings":{"node":"Action.callPropertyInspector","web":"Action.callPropertyInspector","cpp":"Action::callPropertyInspector","pi":"Property.exposeRpc"},"description":"后端调用 PI 显式公开的方法，两个方向复用 sendToPlugin 和 sendToPropertyInspector"},
+  {"name":"subwindows","hosts":["streamdock"],"bindings":{"pi":"Property.openSubWindows"},"description":"打开 PI 子窗口"},
+  {"name":"qtChannel","hosts":["craft"],"bindings":{"pi":"getCraftQtChannel"},"description":"获取 Qt 通道，未就绪时可能返回空值"},
+  {"name":"deviceModelDiscovery","hosts":["streamdock"],"bindings":{"node":"Plugin.enableDeviceModelDiscovery","web":"Plugin.enableDeviceModelDiscovery"},"description":"可选的设备型号探查，在启动前开启"},
+  {"name":"renderLoop","hosts":["streamdock","craft"],"bindings":{"cpp":"Action::startRendering"},"description":"定时渲染，回调使用 FrameSink"},
+  {"name":"frameSink","hosts":["streamdock","craft"],"bindings":{"cpp":"Action::frameSink"},"description":"跨线程提交画面，实例隐藏或重新激活时旧句柄失效"},
+  {"name":"acquireRGBA","hosts":["craft"],"bindings":{"cpp":"FrameSink::acquireRGBA"},"description":"直接填充 SDK 分配的 RGBA8 缓冲区"},
+  {"name":"wrapRGBA","hosts":["craft"],"bindings":{"cpp":"FrameSink::wrapRGBA"},"description":"关联预留协议头的外部 RGBA8 图像"},
+  {"name":"acquireBlob","hosts":["craft"],"bindings":{"cpp":"FrameSink::acquireBlob"},"description":"直接写入编码数据并设置实际长度"},
+  {"name":"wrapBlob","hosts":["craft"],"bindings":{"cpp":"FrameSink::wrapBlob"},"description":"关联外部编码数据并设置实际长度"},
+  {"name":"submit","hosts":["craft"],"bindings":{"cpp":"FrameSink::submit"},"description":"移动帧所有权，返回成功表示已入队"}
+]

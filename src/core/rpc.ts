@@ -24,6 +24,7 @@ export class RpcChannel {
         }
     >();
     private _callId = 0;
+    private connection = 0;
     // A reopened PI can receive a late reply from its previous connection.
     private readonly channelId = Math.random().toString(36).slice(2);
 
@@ -33,6 +34,11 @@ export class RpcChannel {
             pending.reject(reason);
         }
         this._pendingCalls.clear();
+    }
+
+    disconnect(reason: Error): void {
+        this.connection++;
+        this.rejectPending(reason);
     }
 
     /**
@@ -53,21 +59,25 @@ export class RpcChannel {
     handleIncoming(payload: any, target: any): boolean {
         if (payload?.__rpc_call) {
             const { __callId, method, args = [] } = payload;
+            const connection = this.connection;
+            const reply = (data: object) => {
+                if (connection === this.connection) this.send({ __rpc_result: true, __callId, ...data });
+            };
             try {
                 if (typeof method !== "string" || method in Object.prototype || typeof target[method] !== "function") {
                     throw new Error("Unknown RPC method: " + method);
                 }
                 const result = target[method](...args);
-                if (result instanceof Promise) {
-                    result.then(
-                        (res: any) => this.send({ __rpc_result: true, __callId, result: res }),
-                        (err: any) => this.send({ __rpc_result: true, __callId, error: String(err) }),
+                if (result && typeof result.then === "function") {
+                    Promise.resolve(result).then(
+                        (res: any) => reply({ result: res }),
+                        (err: any) => reply({ error: String(err) }),
                     ).catch(error => console.error("RPC reply failed", method, error));
                 } else {
-                    this.send({ __rpc_result: true, __callId, result });
+                    reply({ result });
                 }
             } catch (err: any) {
-                this.send({ __rpc_result: true, __callId, error: String(err) });
+                reply({ error: String(err) });
             }
             return true;
         }
@@ -127,7 +137,7 @@ export class RpcChannel {
      *
      * ```ts
      * // Plugin 端
-     * const pi = action.property;  // 返回此 Proxy
+     * const pi = action.getPropertyInspectorProxy();
      * await pi.setTitle('Hello');  // 等价于 callPropertyInspector('setTitle', 'Hello')
      *
      * // Property Inspector 端

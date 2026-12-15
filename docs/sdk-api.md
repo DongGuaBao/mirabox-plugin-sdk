@@ -1,6 +1,6 @@
 # SDK API 参考（mirabox-plugin-sdk）
 
-新版 SDK 以 npm 包 `mirabox-plugin-sdk` 提供，三个入口分别对应不同运行环境。
+下文介绍 `mirabox-plugin-sdk` 的 TypeScript 接口。跨语言对照见[协议矩阵](protocol-matrix.md)。C++ 的签名以[公开头文件](../src/cpp/mirabox.hpp)为准，使用方式见 [C++ 后端](guides/backends/cpp.md#cpp-backend)。各后端均可使用[双向 RPC](rpc-and-subwindows.md#reverse-rpc)。
 
 ---
 

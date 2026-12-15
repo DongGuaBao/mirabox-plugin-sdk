@@ -158,6 +158,7 @@ export class Plugin extends BasePlugin {
             this.ws.send(JSON.stringify({ uuid: process.argv[5], event: process.argv[7] }));
         });
         this.ws.on("close", () => {
+            this.cancelInspectorCalls();
             try {
                 if (!this.onExit()) process.exit();
             } catch {

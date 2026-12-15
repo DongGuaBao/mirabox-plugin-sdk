@@ -85,6 +85,10 @@ export abstract class BasePlugin {
     action: Record<string, new (...args: any[]) => IActionInstance> = {};
     /** 当前活跃的 Action 实例列表，key 为 context */
     actionList: Map<string, IActionInstance> = new Map();
+    protected cancelInspectorCalls(): void {
+        const error = new Error("Plugin connection closed");
+        for (const action of this.actionList.values()) action._cancelRpc?.(error);
+    }
     /** 已连接的设备列表，key 为设备 ID */
     devices: Record<string, boolean> = {};
 
@@ -146,10 +150,13 @@ export abstract class BasePlugin {
      * @param data - Stream Dock 发来的 JSON 消息对象
      */
     dispatchAction(data: any) {
+        // Both spellings occur on the wire. Keep the original payload for observers.
+        const hook = data.event === "unRegistrationScreenSaver" ? "unRegistrationScreenSaverEvent"
+            : data.event === "propertyInspectorDisappear" ? "propertyInspectorDidDisappear" : data.event;
         const actionName = data.action?.split(".").pop();
         if (data.context == null) {
             for (const [, value] of this.actionList) {
-                value[data.event]?.(data);
+                value[hook]?.(data);
             }
             return;
         }
@@ -162,11 +169,11 @@ export abstract class BasePlugin {
         }
         if (!actionInstance) return;
 
-        const handler = actionInstance[`_${data.event}`];
+        const handler = actionInstance[`_${hook}`];
         if (typeof handler === "function") {
             handler.call(actionInstance, data);
         } else {
-            actionInstance[data.event]?.(data);
+            actionInstance[hook]?.(data);
         }
     }
 

@@ -1,0 +1,75 @@
+name: SDK, Skill and template
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run check:release
+        env:
+          MIRABOX_TEST_STALL: "1"
+      - name: Switch backends and build both hosts from the local SDK tarball
+        shell: bash
+        run: |
+          sandbox="$(mktemp -d)"
+          npm pack --ignore-scripts --pack-destination "$sandbox"
+          cd "$sandbox"
+          mkdir consumer
+          cd consumer
+          npm init -y
+          npm install --ignore-scripts --no-audit --no-fund ../mirabox-plugin-sdk-*.tgz
+          node node_modules/mirabox-plugin-sdk/bin/cli.mjs copy-template .
+          npm install --ignore-scripts --no-audit --no-fund
+          export MIRABOX_PLUGIN_OUTPUT_DIR=../output
+          node node_modules/mirabox-plugin-sdk/bin/cli.mjs inspect . --streamdock
+          plugin="../output/com.mirabox.streamdock.templates.sdPlugin"
+          set_entry() {
+            node -e "const m = require('./manifest.json'); m.CodePath = process.argv[1]; require('fs').writeFileSync('manifest.json', JSON.stringify(m))" "$1"
+          }
+          npm run build
+          test -s "$plugin/plugin/index.js"
+          echo keep > "$plugin/plugin/runtime.txt"
+          set_entry index.html
+          npm run build
+          test ! -e "$plugin/plugin/index.js"
+          grep -q 'window.startPlugin=' "$plugin/index.html"
+          node -e "require('node:assert')(!('Nodejs' in require('$plugin/manifest.json')))"
+          set_entry plugin/plugin.exe
+          npm run build
+          test -s "$plugin/plugin/runtime.txt"
+          test ! -e build/packages/com.mirabox.streamdock.templates.sdPlugin/plugin/runtime.txt
+          set_entry plugin/index.js
+          npm run build:cpp:craft
+          for suffix in sdPlugin mPanelPlugin; do
+            plugin="../output/com.mirabox.streamdock.templates.$suffix"
+            test -s "$plugin/index.html"
+            code="$(node -p "require('$plugin/manifest.json').CodePath")"
+            if [[ "$RUNNER_OS" == macOS ]]; then
+              test "$code" = plugin/plugin
+              test -x "$plugin/$code"
+              lipo "$plugin/$code" -verify_arch arm64 x86_64
+            else
+              test "$code" = plugin/plugin.exe
+              test -s "$plugin/$code"
+            fi
+          done
