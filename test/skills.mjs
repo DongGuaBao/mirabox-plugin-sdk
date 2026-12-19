@@ -13,7 +13,7 @@ const files = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap(item =>
 });
 
 const entry = join(skill, "SKILL.md");
-assert.match(read(entry), /^---\nname: mirabox-plugin-builder\ndescription: .+\n---/);
+assert.match(read(entry), /^---\nname: mirabox-plugin-builder\ndescription: .+\nmetadata:\n  version: "\d+\.\d+\.\d+"\n---/);
 assert.match(read(join(skill, "agents/openai.yaml")), /\$mirabox-plugin-builder/);
 assert.ok(!existsSync(join(skill, "assets/plugin-template")), "The SDK owns the template");
 const guides = files(join(skill, "references"));
