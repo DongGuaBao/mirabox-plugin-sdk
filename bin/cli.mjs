@@ -33,9 +33,11 @@ function usage() {
   mkdir com.example.myplugin.sdPlugin
   cd com.example.myplugin.sdPlugin
   npm init -y
-  npm install github:DongGuaBao/mirabox-plugin-sdk
-  npx mirabox-plugin-sdk copy-template .
+  npm install mirabox-plugin-sdk
+  npx --no-install mirabox-plugin-sdk copy-template .
   npx --no-install mirabox-plugin-sdk inspect .
+
+npm 无法获取 SDK 时，可将安装命令替换为 npm install github:DongGuaBao/mirabox-plugin-sdk#v4.1.1
 
 目标目录可以是：
   - 不存在，或空目录；

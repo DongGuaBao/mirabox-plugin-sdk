@@ -1,11 +1,12 @@
 # mirabox-plugin-sdk 宿主协议对照
 
-核对日期为 2026-11-24。StreamDock 插件文档（wiki-e7gidk72）的中文原文位于 `zh-cn/guide/`，Craft 插件文档（wiki-0mpkl15e）位于 `zh/guide/`。两库均对照了 `registration.md`、`events-received.md`、`events-sent.md` 和 `manifest.md`。以下约定供使用 Node 和 Web 后端的插件作者参考。
+StreamDock 插件文档（wiki-e7gidk72）的中文原文位于 `zh-cn/guide/`，Craft 插件文档（wiki-0mpkl15e）位于 `zh/guide/`。两库均对照了 `registration.md`、`events-received.md`、`events-sent.md` 和 `manifest.md`。跨语言的消息结构、字段取值和二进制帧见[宿主协议速查](guides/hosts/protocol.md)。下表使用 Node 和 Web 接口说明。
 
 | 能力 | StreamDock | Craft |
 | --- | --- | --- |
 | Web 注册入口 | `connectElgatoStreamDeckSocket` | `connectMiraBoxSDSocket`。后端 4 个参数，PI 另有 actionInfo |
-| 实例尺寸 | manifest 使用 SDKVersion 3 时，读取当次事件的 `payload.width/height`。老宿主可能省略；Card 收到有效尺寸时按它重绘 | 使用 `settings.ActionGeometry`。启动事件的 `deviceWidth/deviceHeight/deviceType` 描述整台设备 |
+| 设备型号 | 可选开启 SDK 型号探查，在 `willAppear` 读取 `data.deviceModel` | 后端 `willAppear` 的 `data.payload.deviceType` 为型号字符串，`deviceWidth`、`deviceHeight` 为整屏尺寸 |
+| 实例尺寸 | manifest 使用 SDKVersion 3 时，读取当次事件的 `payload.width/height`。老宿主可能省略；Card 收到有效尺寸时按它重绘 | 使用 `payload.settings.ActionGeometry`，在 `didReceiveSettings` 处理尺寸变化 |
 | 触摸与旋钮 | Mira75 Card 使用 `touchTap`，其他触摸 Card 使用 `touchEvent` 的 down、move、up、cancel；旋钮上报的 Encoder 和 Knob 均映射成 `actionType === "Knob"` | 组件使用 SecondaryScreen，交互由宿主处理 |
 | 图像 | `action.setImage(image, { target, state })` 和 `setTitle` 支持按显示目标、状态输出 | `action.setImage(image)` 或 `await action.setImageBlob(encodedImage, mime)`。后者接收 Blob 或已经编码的 Uint8Array/Node Buffer，字节可以是 WebP、PNG 等；连续异步编码时按帧顺序 await |
 | 宿主命令 | `plugin.getSettings()`、`pi.getSettings()` 的结果通过 didReceiveSettings 返回。后端和 PI 均可调用 logMessage。切换场景用 `plugin.switchToProfile(device, profile?, page?)`，第 1 页传 1；超级热键用 `action.triggerKey(keyList)` | 全屏提示使用 `plugin.lightControl({ active: true, ... })`，告警结束时传 `{ active: false }`。全局设置命令按 Craft 协议省略 context |

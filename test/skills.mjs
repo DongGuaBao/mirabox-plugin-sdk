@@ -22,7 +22,7 @@ function check(file, base) {
     if (visited.has(file)) return;
     visited.add(file);
     const text = read(file);
-    assert.doesNotMatch(text, /npm (?:install|i) mirabox-plugin-sdk\b|assets\/plugin-template/);
+    assert.doesNotMatch(text, /assets\/plugin-template/);
     const links = text.replace(/```[\s\S]*?```/g, "").matchAll(/\[[^\]]*\]\(([^)\s]+)\)/g);
     for (const [, link] of links) {
         if (/^(?:https?:|mailto:)/i.test(link)) continue;

@@ -4,18 +4,18 @@
 
 先确认目标宿主、输入硬件、画面刷新方式、配置项和目标平台，再选[后端](../core/architecture.md)。修改已有项目时直接检查其实际入口，无需再次生成模板。
 
-在空项目中从 GitHub 安装 SDK，使用该版本提供的模板。
+在空项目中默认从 npm 安装 SDK，使用该版本提供的模板。
 
 ```sh
 mkdir com.example.myplugin.sdPlugin
 cd com.example.myplugin.sdPlugin
 npm init -y
-npm install github:DongGuaBao/mirabox-plugin-sdk
+npm install mirabox-plugin-sdk
 npx --no-install mirabox-plugin-sdk copy-template .
 npm install
 ```
 
-需要可重复构建时在 GitHub 依赖后追加 `#<已发布标签或提交哈希>`，保留 lockfile。使用 Git 源安装需要 Git 与 SDK 构建依赖，先确认 Node 版本满足所选版本的 SDK 和模板要求。Craft 项目目录使用 `.mPanelPlugin` 后缀。
+npm 无法获取所需版本时，可将 SDK 安装命令替换为 `npm install github:DongGuaBao/mirabox-plugin-sdk#v4.1.1`。按需替换标签，GitHub 安装需要 Git 和支持 SDK 源码构建的 Node.js 版本。保留锁文件以便复现构建。Craft 项目目录使用 `.mPanelPlugin` 后缀。
 
 `copy-template .` 保留已安装的 SDK 依赖、已有包名与 `node_modules`，把模板的 `gitignore` 还原为 `.gitignore`。遇到已有源码时先检查差异，避免覆盖项目文件。模板唯一源为 SDK 的 `template/`。
 

@@ -99,7 +99,7 @@ try {
         writeFileSync(file, JSON.stringify(source));
     }
     assert.ok(merged.dependencies["mirabox-plugin-sdk"]);
-    assert.equal(merged.dependencies["mirabox-plugin-sdk"], "github:DongGuaBao/mirabox-plugin-sdk");
+    assert.equal(merged.dependencies["mirabox-plugin-sdk"], "^4.1.1");
     const inspect = (...args) => run(["inspect", fresh, ...args], temporary);
     const options = ["--craft", "--cpp", "--platform", "darwin"];
     const selected = inspect(...options);

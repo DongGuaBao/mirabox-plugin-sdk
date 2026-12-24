@@ -15,10 +15,16 @@ Windows PowerShell 下如果构建输出中文乱码，先执行 `chcp 65001` �
 
 ## 安装
 
-通过 GitHub 安装。团队项目可以在仓库名后追加 `#<tag>` 或 `#<commit>` 固定版本，并提交锁文件。直接从 Git 安装会执行 SDK 的 `prepare`，请使用支持源码构建的 Node.js 版本。
+默认从 npm 安装。
 
 ```sh
-npm install github:DongGuaBao/mirabox-plugin-sdk
+npm install mirabox-plugin-sdk
+```
+
+npm 无法获取所需版本时，可改用 GitHub 标签。此方式需要 Git 和支持 SDK 源码构建的 Node.js 版本。
+
+```sh
+npm install github:DongGuaBao/mirabox-plugin-sdk#v4.1.1
 ```
 
 ## 创建插件
@@ -27,7 +33,7 @@ npm install github:DongGuaBao/mirabox-plugin-sdk
 mkdir my-plugin.sdPlugin
 cd my-plugin.sdPlugin
 npm init -y
-npm install github:DongGuaBao/mirabox-plugin-sdk
+npm install mirabox-plugin-sdk
 npx --no-install mirabox-plugin-sdk copy-template .
 npm install
 npm run build
@@ -138,7 +144,7 @@ import { Property } from "mirabox-plugin-sdk/property";
 | `npm run check:protocol` / `npm run check:api` | 检查协议清单、文档和实现绑定 |
 | `npm run check:examples` | 编译并验证专项示例 |
 | `npm run check:release` | 运行上述检查、SDK、CLI、C++ 和打包安装测试，原生部分需要 Windows 或 macOS |
-| `npm run install:template` | 将当前源码构建的 SDK 安装到仓库内模板，保留对外 GitHub 依赖配置 |
+| `npm run install:template` | 将当前源码构建的 SDK 安装到仓库内模板，保留模板默认的 npm 依赖配置 |
 | `npm run check:host` | Windows 本机用 CEF 与 Qt 检查三种后端，需先运行 `install:template`，默认宿主目录为 `../host`，可以设置 `MIRABOX_HOST_DIR` |
 
 ## 许可证

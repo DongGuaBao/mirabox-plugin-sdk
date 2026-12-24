@@ -17,14 +17,14 @@ Node/Web 端在 Action 子类中声明同名方法即可接收；PI 端在 Vue �
 
 | 事件                       | 触发时机               | payload 关键字段                                     |
 | -------------------------- | ---------------------- | ---------------------------------------------------- |
-| `willAppear`               | 动作实例出现在设备上   | `settings`、`coordinates {column,row}`、`controller` |
-| `willDisappear`            | 动作实例从设备上移除   | 同上                                                 |
-| `deleteAction`             | 用户从配置中永久删除该动作（仅 StreamDock；Craft 不发送） | `settings`、`coordinates`；临时移除用 `willDisappear` |
+| `willAppear` | 动作实例出现在设备上 | 共用 `settings`。StreamDock 可带 `coordinates`、`controller`、`width`、`height`。Craft 可带 `deviceType`、`deviceWidth`、`deviceHeight` |
+| `willDisappear` | 动作实例不再显示 | 按顶层 `context` 清理，Craft 可只带 `payload.settings` |
+| `deleteAction` | 用户永久删除实例（仅 StreamDock） | 用顶层 `context` 识别实例，避免依赖完整 payload |
 | `titleParametersDidChange` | 用户改了标题或标题样式 | `title`、`titleParameters`                           |
 
-> `deleteAction` 只有 StreamDock 会发送；Craft 删除 action 时**没有任何事件**。
-> StreamDock：`willDisappear` 只停止高开销渲染，计时继续；`deleteAction` 才释放全部资源。
-> Craft：没有 `deleteAction`，用 `willDisappear` 做实例资源兜底清理，最终依赖插件进程退出。
+StreamDock 翻页也会触发 `willDisappear`，可暂停渲染、保留计时，收到 `deleteAction` 后彻底清理。Craft 没有单独的删除通知，在 `willDisappear` 释放资源并在退出时兜底。
+
+Craft 后端在 `willAppear` 读取 `data.payload.deviceType`（型号字符串，如 `"D92"`）与 `deviceWidth`、`deviceHeight`（整屏像素宽高）。三个字段可选。组件按 `data.payload.settings.ActionGeometry` 绘制。后续 `didReceiveSettings` 可能只包含设置，详见[设备信息与组件尺寸](guides/hosts/craft.md)。
 
 ### 输入 — 普通按键
 
@@ -72,8 +72,8 @@ SDKVersion 3 的普通按键、Control Bar 和 Card 事件带 `payload.width` / 
 
 | 事件                      | 触发时机         | payload 关键字段              |
 | ------------------------- | ---------------- | ----------------------------- |
-| `deviceDidConnect`        | 接入设备         | `deviceInfo {name,type,size}` |
-| `deviceDidDisconnect`     | 移除设备         | —                             |
+| `deviceDidConnect`        | StreamDock 接入设备 | 顶层 `device`、`deviceInfo {name,type,size}` |
+| `deviceDidDisconnect`     | StreamDock 移除设备 | 顶层 `device` |
 | `applicationDidLaunch`    | 被监听的应用启动 | `payload.application`         |
 | `applicationDidTerminate` | 被监听的应用退出 | `payload.application`         |
 | `systemDidWakeUp`         | 电脑唤醒         | —                             |

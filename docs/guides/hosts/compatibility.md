@@ -5,6 +5,8 @@
 | 能力 | [StreamDock](streamdock.md) | [Craft](craft.md) |
 | --- | --- | --- |
 | 目录后缀 | `.sdPlugin` | `.mPanelPlugin` |
+| 设备信息 | 注册列表、顶层 `deviceInfo`、SDK 可选 `deviceModel` | 后端 `willAppear.payload` 的 `deviceType`、`deviceWidth`、`deviceHeight` |
+| [事件与命令](protocol.md) | 可主动 `getSettings`，支持 PI 显隐与设备热插拔事件 | 监听设置推送，PI 需要设备信息时询问后端 |
 | 输入与显示 | 根据控件支持按键、旋钮、Control Bar 和 Card | `SecondaryScreen` 副屏画布 |
 | 图像尺寸 | 按宿主事件和机型 | 按实际输出和宿主回填 |
 | `setImage` | 支持 | 支持 |

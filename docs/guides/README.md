@@ -14,6 +14,7 @@
 
 - [StreamDock 与 Craft 能力对照](hosts/compatibility.md)
 - [Craft 副屏](hosts/craft.md)
+- [宿主协议速查](hosts/protocol.md)
 - [StreamDock 控件与输入](hosts/streamdock.md)
 
 ## 后端

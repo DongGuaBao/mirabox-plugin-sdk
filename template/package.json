@@ -17,7 +17,7 @@
         "node": "^20.19.0 || >=22.12.0"
     },
     "dependencies": {
-        "mirabox-plugin-sdk": "github:DongGuaBao/mirabox-plugin-sdk",
+        "mirabox-plugin-sdk": "^4.1.1",
         "terser": "^5.51.2",
         "vue": "^3.5.45"
     },

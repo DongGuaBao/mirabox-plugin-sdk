@@ -9,6 +9,12 @@
 | `touchBar` | Control Bar 显示或设置变化时按实际宽高重绘整图 |
 | `Card` | manifest 声明 `Card`。Mira75 处理 `touchTap`，其他触摸卡片处理 `touchEvent` 的 down、move、up、cancel，不依赖实体按键事件 |
 
+## 识别设备
+
+用事件顶层的 `device` 关联注册信息 `info.devices[].id`。启动时先读取设备列表，再用 `deviceDidConnect` 和 `deviceDidDisconnect` 更新。连接事件的 `deviceInfo` 在顶层，含 `name`、`type`、`size.columns` 和 `size.rows`。行列数表示键位布局，绘图仍以实例像素为准。
+
+Node.js / Web 需要具体型号时，在启动前调用 `Plugin.enableDeviceModelDiscovery()`，在 Action 的 `willAppear` 读取 `this.deviceModel` 或 `data.deviceModel`。无法探查时允许 `undefined`。Craft 直接读 [`payload.deviceType`](craft.md)。场景清单的整数 `Profiles[].DeviceType` 另见[宿主协议速查](protocol.md)。
+
 ## 尺寸与重绘
 
 - SDKVersion 3 优先使用事件中的 `payload.width`、`payload.height`，按实例缓存，在 `willAppear` 和 `didReceiveSettings` 处理变化。不同设备上的同一个 Action 可有不同尺寸。
